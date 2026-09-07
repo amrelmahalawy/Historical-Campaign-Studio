@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — Historical Campaign Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="nav-mount"></div>
+
+  <main>
+    <div class="login-wrap">
+      <div class="card login-card">
+        <p class="eyebrow">Access</p>
+        <h1>Sign in.</h1>
+        <p>
+          Use whichever account you'd rather start with — you can link the
+          others from your account page afterward.
+        </p>
+
+        <div class="login-buttons">
+          <a href="/auth/discord/start?mode=login" class="btn-provider btn-discord">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.3 5.4A19.5 19.5 0 0 0 15.7 4a13.6 13.6 0 0 0-.6 1.3 18 18 0 0 0-5.4 0A13.6 13.6 0 0 0 9 4a19.6 19.6 0 0 0-4.6 1.4C1.7 9 1 12.5 1.3 16a19.9 19.9 0 0 0 5.7 2.8c.5-.6.9-1.3 1.2-2a12.8 12.8 0 0 1-1.9-.9l.5-.4a14 14 0 0 0 11.4 0l.5.4c-.6.4-1.2.6-1.9.9.3.7.7 1.4 1.2 2A19.8 19.8 0 0 0 22.7 16c.4-4-.6-7.5-2.4-10.6ZM8.8 13.9c-.8 0-1.5-.8-1.5-1.7s.7-1.7 1.5-1.7 1.5.8 1.5 1.7-.7 1.7-1.5 1.7Zm6.4 0c-.8 0-1.5-.8-1.5-1.7s.7-1.7 1.5-1.7 1.5.8 1.5 1.7-.7 1.7-1.5 1.7Z" />
+            </svg>
+            Continue with Discord
+          </a>
+          <a href="/auth/google/start?mode=login" class="btn-provider btn-google">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.2-2 3.5-5 3.5-8.8Z" />
+              <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1C3.3 21.3 7.3 24 12 24Z" />
+              <path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.8V6.5H1.4a12 12 0 0 0 0 11l4-3.1Z" />
+              <path fill="#EA4335" d="M12 4.8c1.7 0 3.3.6 4.5 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.3 2.7 1.4 6.5l4 3.1c.9-2.8 3.5-4.8 6.6-4.8Z" />
+            </svg>
+            Continue with Google
+          </a>
+          <a href="/auth/roblox/start?mode=login" class="btn-provider btn-roblox">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M6 3.2 3.2 18l14.8 2.8L20.8 6 6 3.2Zm2.6 5.4 6.1 1.1-1.1 6.1-6.1-1.1 1.1-6.1Z" />
+            </svg>
+            Continue with Roblox
+          </a>
+        </div>
+
+        <p class="login-error" id="login-error"></p>
+
+        <p class="login-fine">
+          We only ever read your public username and avatar. We never see your
+          password, and we never post on your behalf.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("hcs:session", (e) => {
+      if (e.detail.user) window.location.href = "/index.html";
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get("error");
+    if (error) {
+      const messages = {
+        discord_denied: "Discord sign-in was cancelled.",
+        discord_failed: "Something went wrong signing in with Discord. Try again.",
+        google_denied: "Google sign-in was cancelled.",
+        google_failed: "Something went wrong signing in with Google. Try again.",
+        roblox_denied: "Roblox sign-in was cancelled.",
+        roblox_failed: "Something went wrong signing in with Roblox. Try again.",
+        state_mismatch: "That sign-in link expired. Please try again.",
+        must_be_signed_in: "Sign in first, then link additional accounts from your account page."
+      };
+      const box = document.getElementById("login-error");
+      box.textContent = messages[error] || "Something went wrong. Try again.";
+      box.style.display = "block";
+    }
+  </script>
+</body>
+</html>

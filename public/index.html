@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Historical Campaign Studio</title>
+  <meta name="description" content="An independent Roblox game studio building historically grounded WWII experiences." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="nav-mount"></div>
+
+  <main>
+    <section class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">HISTORICAL CAMPAIGN STUDIO</p>
+        <h1>An independent studio staging the Second World War inside Roblox.</h1>
+        <p class="lead">
+          We build combat experiences where the history is researched, the
+          divisions are real, and the community runs the front line.
+        </p>
+        <div class="hero-ctas">
+          <a href="/login.html" class="btn btn-gold" id="hero-cta-primary">Sign in to get started</a>
+          <a href="#mission" class="btn btn-outline" style="border-color:rgba(255,255,255,0.4);color:#fff;">Our mission</a>
+        </div>
+
+        <dl class="hero-stats">
+          <div><dt>Founded</dt><dd>2024</dd></div>
+          <div><dt>Full-time staff</dt><dd>9</dd></div>
+          <div><dt>Flagship title</dt><dd>Pacific War</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="signed-in-panel" style="display:none;">
+      <div class="section" style="padding-bottom:0;">
+        <p class="eyebrow">For members</p>
+        <h2 style="margin-top:10px;font-size:1.7rem;color:var(--teal-800);">Pinned announcements</h2>
+        <div id="announcements-preview" style="margin-top:20px;"></div>
+      </div>
+    </section>
+
+    <section class="section" id="mission">
+      <div class="section-head">
+        <p class="eyebrow">Mission</p>
+        <h2>Five commitments behind everything we ship.</h2>
+      </div>
+      <div class="grid grid-3">
+        <div class="card pillar"><p class="eyebrow">OP-01</p><h3 class="card-title">Authenticity</h3><p class="card-body">Weapons, vehicles, and uniforms modeled against the historical record.</p></div>
+        <div class="card pillar"><p class="eyebrow">OP-02</p><h3 class="card-title">Gameplay</h3><p class="card-body">Balanced modes that reward coordination, tuned by players who actually play them.</p></div>
+        <div class="card pillar"><p class="eyebrow">OP-03</p><h3 class="card-title">Community</h3><p class="card-body">Divisions, ranks, and events for people who want a second home.</p></div>
+        <div class="card pillar"><p class="eyebrow">OP-04</p><h3 class="card-title">Technical excellence</h3><p class="card-body">Pushing Roblox's engine for lighting, sound, and scale.</p></div>
+        <div class="card pillar"><p class="eyebrow">OP-05</p><h3 class="card-title">Monetization</h3><p class="card-body">A fair economy — cosmetics and convenience, never wins.</p></div>
+      </div>
+    </section>
+
+    <section class="section-band">
+      <div class="section">
+        <div class="card origin-panel card-accent">
+          <div>
+            <p class="eyebrow">Origin // est. 2024</p>
+            <p>
+              Historical Campaign Studio was founded in 2024, determined to raise
+              the bar for independently made WWII games on Roblox. Sign in above
+              to see divisions, applications, and announcements built just for members.
+            </p>
+          </div>
+          <a href="/login.html" class="btn btn-teal" style="white-space:nowrap;">Sign in</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="footer-mount"></div>
+  <script src="/js/main.js"></script>
+  <script>
+    document.addEventListener("hcs:session", async (e) => {
+      const user = e.detail.user;
+      if (!user) return;
+
+      document.getElementById("hero-cta-primary").textContent = "Go to your dashboard";
+      document.getElementById("hero-cta-primary").href = "/account.html";
+
+      const panel = document.getElementById("signed-in-panel");
+      const preview = document.getElementById("announcements-preview");
+      try {
+        const res = await fetch("/api/announcements");
+        const data = await res.json();
+        const pinned = data.announcements.filter((a) => a.pinned).slice(0, 3);
+        const list = pinned.length ? pinned : data.announcements.slice(0, 3);
+        if (list.length === 0) {
+          preview.innerHTML = `<div class="empty-state">No announcements yet.</div>`;
+        } else {
+          preview.innerHTML = list
+            .map(
+              (a) => `
+              <div class="card" style="padding:18px 20px;margin-bottom:12px;">
+                <p style="font-weight:600;color:var(--teal-800);">${a.pinned ? "📌 " : ""}${escapeHTML(a.title)}</p>
+                <p style="font-size:0.88rem;color:var(--ink);margin-top:6px;">${escapeHTML(a.body)}</p>
+              </div>`
+            )
+            .join("");
+        }
+        panel.style.display = "block";
+      } catch {
+        /* skip preview on failure */
+      }
+    });
+  </script>
+</body>
+</html>

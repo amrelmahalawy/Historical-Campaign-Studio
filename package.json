@@ -1,0 +1,21 @@
+{
+  "name": "hcs-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Historical Campaign Studio site + staff dashboard: accounts, roles, tabs, forums, hiring, announcements.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "make-owner": "node scripts/make-owner.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "dotenv": "16.4.5",
+    "express": "4.19.2",
+    "express-session": "1.18.0"
+  }
+}

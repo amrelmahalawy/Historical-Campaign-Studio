@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Historical Campaign Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="dash-shell" id="dash-shell" style="display:none;">
+    <aside class="dash-sidebar" id="dash-sidebar">
+      <div class="dash-brand">
+        <span class="nav-mark">HCS</span>
+        <span>Dashboard</span>
+      </div>
+      <nav class="dash-nav" id="dash-nav">
+        <button class="dash-nav-item" data-panel-link="overview">Overview</button>
+        <button class="dash-nav-item" data-panel-link="tabs" data-requires="tabs.manage">Site tabs</button>
+        <button class="dash-nav-item" data-panel-link="announcements" data-requires="announcements.manage">Announcements</button>
+        <button class="dash-nav-item" data-panel-link="forums" data-requires="forums.manage">Forums</button>
+        <button class="dash-nav-item" data-panel-link="applications" data-requires="applications.manage,applications.review">Applications</button>
+        <button class="dash-nav-item" data-panel-link="roles" data-requires="roles.manage">Roles</button>
+        <button class="dash-nav-item" data-panel-link="users" data-requires="users.manage">Members</button>
+      </nav>
+      <div class="dash-sidebar-footer">
+        <a href="/index.html">&larr; Back to site</a>
+      </div>
+    </aside>
+
+    <div class="dash-main">
+      <div class="dash-topbar">
+        <button class="dash-mobile-toggle" id="dash-mobile-toggle">☰</button>
+        <span class="dash-topbar-title" id="dash-topbar-title">Overview</span>
+        <span></span>
+      </div>
+      <div class="dash-content">
+        <div class="dash-panel" data-panel="overview"></div>
+        <div class="dash-panel" data-panel="tabs"></div>
+        <div class="dash-panel" data-panel="announcements"></div>
+        <div class="dash-panel" data-panel="forums"></div>
+        <div class="dash-panel" data-panel="applications"></div>
+        <div class="dash-panel" data-panel="roles"></div>
+        <div class="dash-panel" data-panel="users"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dash-blocked" class="section" style="display:none;max-width:520px;">
+    <p class="eyebrow">Dashboard</p>
+    <h1 style="margin-top:10px;font-size:1.8rem;color:var(--teal-800);">You don't have access to this yet.</h1>
+    <p style="margin-top:12px;color:var(--muted);">Ask studio leadership for a role with dashboard access.</p>
+    <a href="/index.html" class="btn btn-outline" style="margin-top:20px;display:inline-flex;">Back to site</a>
+  </div>
+
+  <!-- Shared modal used by every panel for create/edit forms -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal" id="modal-content"></div>
+  </div>
+
+  <script src="/js/dashboard/router.js"></script>
+  <script src="/js/dashboard/overview.js"></script>
+  <script src="/js/dashboard/tabs.js"></script>
+  <script src="/js/dashboard/announcements.js"></script>
+  <script src="/js/dashboard/forums.js"></script>
+  <script src="/js/dashboard/applications.js"></script>
+  <script src="/js/dashboard/roles.js"></script>
+  <script src="/js/dashboard/users.js"></script>
+</body>
+</html>
