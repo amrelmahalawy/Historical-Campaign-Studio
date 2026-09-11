@@ -6,6 +6,13 @@ function escapeHTML(str) {
 
 let currentUser = null;
 
+function roleBadges(author) {
+  if (!author || !author.roles || author.roles.length === 0) return "";
+  return author.roles
+    .map((r) => `<span class="role-chip" style="color:${escapeHTML(r.color)};font-size:0.68rem;">${escapeHTML(r.name)}</span>`)
+    .join(" ");
+}
+
 async function renderCategories(root) {
   const res = await fetch("/api/forums/categories");
   const data = await res.json();
@@ -24,7 +31,7 @@ async function renderCategories(root) {
   rows.innerHTML = data.categories
     .map(
       (c) => `
-      <a class="row" href="/forum.html?category=${c.id}" style="cursor:pointer;">
+      <a class="row" href="/forum/${c.id}" style="cursor:pointer;">
         <div>
           <h3>${escapeHTML(c.name)}</h3>
           <p>${escapeHTML(c.description || "")}</p>
@@ -45,7 +52,7 @@ async function renderThreads(root, categoryId) {
   const { threads } = await threadsRes.json();
 
   root.innerHTML = `
-    <a href="/forum.html" class="eyebrow" style="text-decoration:underline;">&larr; All forums</a>
+    <a href="/forum" class="eyebrow" style="text-decoration:underline;">&larr; All forums</a>
     <h1 style="margin-top:10px;font-size:2rem;color:var(--teal-800);">${escapeHTML(category ? category.name : "Category")}</h1>
 
     ${
@@ -56,11 +63,12 @@ async function renderThreads(root, categoryId) {
           <form id="new-thread-form" style="margin-top:12px;display:flex;flex-direction:column;gap:14px;">
             <div class="field"><label for="t-title">Title</label><input id="t-title" name="title" type="text" required /></div>
             <div class="field"><label for="t-body">First post</label><textarea id="t-body" name="body" rows="3" required></textarea></div>
+            <div class="field"><label for="t-tags">Tags (comma separated, optional)</label><input id="t-tags" name="tags" type="text" placeholder="question, guide, bug" /></div>
             <p class="error-text"></p>
             <button type="submit" class="btn btn-gold" style="align-self:flex-start;">Post thread</button>
           </form>
         </div>`
-        : `<div class="notice" style="margin-top:24px;"><a href="/login.html">Sign in</a> to start a thread.</div>`
+        : `<div class="notice" style="margin-top:24px;"><a href="/login">Sign in with Discord</a> to start a thread.</div>`
     }
 
     <div class="rows" id="thread-rows" style="margin-top:24px;"></div>
@@ -73,10 +81,13 @@ async function renderThreads(root, categoryId) {
     rows.innerHTML = threads
       .map(
         (t) => `
-        <a class="thread-row" href="/forum-thread.html?thread=${t.id}" style="cursor:pointer;text-decoration:none;">
+        <a class="thread-row" href="/thread/${t.id}" style="cursor:pointer;text-decoration:none;">
           <div>
             <p class="thread-title">${t.pinned ? "📌 " : ""}${t.locked ? "🔒 " : ""}${escapeHTML(t.title)}</p>
-            <p class="thread-meta">by ${escapeHTML(t.author ? t.author.displayName : "Unknown")} · ${new Date(t.createdAt).toLocaleDateString()}</p>
+            <p class="thread-meta">
+              by ${escapeHTML(t.author ? t.author.displayName : "Unknown")} ${roleBadges(t.author)} · ${new Date(t.createdAt).toLocaleDateString()}
+              ${(t.tags || []).map((tag) => `<span class="tag" style="margin-left:6px;">${escapeHTML(tag)}</span>`).join("")}
+            </p>
           </div>
           <span class="tag">${t.postCount} repl${t.postCount === 1 ? "y" : "ies"}</span>
         </a>`
@@ -92,15 +103,19 @@ async function renderThreads(root, categoryId) {
       const errorEl = form.querySelector(".error-text");
       btn.disabled = true;
       const fd = new FormData(form);
+      const tags = String(fd.get("tags") || "")
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
       try {
         const res = await fetch(`/api/forums/categories/${categoryId}/threads`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: fd.get("title"), body: fd.get("body") })
+          body: JSON.stringify({ title: fd.get("title"), body: fd.get("body"), tags })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Could not post thread.");
-        window.location.href = `/forum-thread.html?thread=${data.id}`;
+        window.location.href = `/thread/${data.id}`;
       } catch (err) {
         btn.disabled = false;
         errorEl.textContent = err.message;
@@ -112,7 +127,8 @@ async function renderThreads(root, categoryId) {
 document.addEventListener("hcs:session", (e) => {
   currentUser = e.detail.user;
   const root = document.getElementById("forum-root");
-  const categoryId = new URLSearchParams(window.location.search).get("category");
+  const pathCategory = window.location.pathname.match(/^\/forum\/(\d+)/);
+  const categoryId = pathCategory ? pathCategory[1] : new URLSearchParams(window.location.search).get("category");
   if (categoryId) {
     renderThreads(root, categoryId);
   } else {

@@ -78,7 +78,7 @@ window.dashboardPanels.forums = async function forumsPanel() {
                 .map(
                   (t) => `
                   <tr>
-                    <td><a href="/forum-thread.html?thread=${t.id}" style="color:var(--teal-700);text-decoration:underline;">${t.pinned ? "📌 " : ""}${t.locked ? "🔒 " : ""}${escapeHTML(t.title)}</a></td>
+                    <td><a href="/thread/${t.id}" style="color:var(--teal-700);text-decoration:underline;">${t.pinned ? "📌 " : ""}${t.locked ? "🔒 " : ""}${escapeHTML(t.title)}</a></td>
                     <td>${escapeHTML(t.categoryName)}</td>
                     <td class="row-actions">
                       <button class="btn btn-muted btn-sm" data-pin="${t.id}" data-pinned="${t.pinned}">${t.pinned ? "Unpin" : "Pin"}</button>

@@ -87,7 +87,7 @@ function renderAccount(user) {
 
 document.addEventListener("hcs:session", (e) => {
   if (!e.detail.user) {
-    window.location.href = "/login.html";
+    window.location.href = "/login";
     return;
   }
   renderAccount(e.detail.user);

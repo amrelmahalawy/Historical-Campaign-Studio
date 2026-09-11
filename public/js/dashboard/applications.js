@@ -1,5 +1,30 @@
 let appFormsCache = [];
 let viewingFormId = null;
+let appFormOrgUnitsFlat = [];
+
+async function loadOrgUnitsForForms() {
+  try {
+    const res = await fetch("/api/org-units/admin/all");
+    const data = await res.json();
+    const byParent = {};
+    data.units.forEach((u) => {
+      const key = u.parentId || "root";
+      byParent[key] = byParent[key] || [];
+      byParent[key].push(u);
+    });
+    const flat = [];
+    function walk(key, depth) {
+      (byParent[key] || []).forEach((u) => {
+        flat.push({ ...u, depth });
+        walk(u.id, depth + 1);
+      });
+    }
+    walk("root", 0);
+    appFormOrgUnitsFlat = flat;
+  } catch {
+    appFormOrgUnitsFlat = [];
+  }
+}
 
 function fieldRowHTML(field, idx) {
   const f = field || { name: "", label: "", type: "text", options: [] };
@@ -71,6 +96,18 @@ function formModalHTML(form) {
         <label for="af-open" style="margin:0;">Open for submissions</label>
       </div>
       <div class="modal-field">
+        <label for="af-org-unit">Tied to a faction/division (optional)</label>
+        <select id="af-org-unit">
+          <option value="">Not tied to a specific unit</option>
+          ${appFormOrgUnitsFlat
+            .map(
+              (u) =>
+                `<option value="${u.id}" ${form && form.org_unit_id === u.id ? "selected" : ""}>${"\u2014 ".repeat(u.depth)}${escapeHTML(u.name)}</option>`
+            )
+            .join("")}
+        </select>
+      </div>
+      <div class="modal-field">
         <label>Fields</label>
         <div id="fields-container">
           ${fields.map((f, i) => fieldRowHTML(f, i)).join("")}
@@ -112,6 +149,7 @@ function wireFormModal(form) {
       title: document.getElementById("af-title").value,
       description: document.getElementById("af-description").value,
       status: document.getElementById("af-open").checked ? "open" : "closed",
+      orgUnitId: document.getElementById("af-org-unit").value ? Number(document.getElementById("af-org-unit").value) : null,
       fields
     };
 
@@ -245,7 +283,8 @@ window.dashboardPanels.applications = async function applicationsPanel() {
 
   const newBtn = document.getElementById("new-form-btn");
   if (newBtn) {
-    newBtn.addEventListener("click", () => {
+    newBtn.addEventListener("click", async () => {
+      await loadOrgUnitsForForms();
       openModal(formModalHTML(null));
       wireFormModal(null);
     });
@@ -259,8 +298,9 @@ window.dashboardPanels.applications = async function applicationsPanel() {
   });
 
   panel.querySelectorAll("[data-edit]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const form = appFormsCache.find((f) => f.id === Number(btn.dataset.edit));
+      await loadOrgUnitsForForms();
       openModal(formModalHTML(form));
       wireFormModal(form);
     });

@@ -11,20 +11,29 @@ function canModerate() {
   return currentUser && (currentUser.permissions.includes("*") || currentUser.permissions.includes("forums.manage"));
 }
 
+function roleBadges(author) {
+  if (!author || !author.roles || author.roles.length === 0) return "";
+  return author.roles
+    .map((r) => `<span class="role-chip" style="color:${escapeHTML(r.color)};font-size:0.65rem;">${escapeHTML(r.name)}</span>`)
+    .join(" ");
+}
+
 function postHTML(p) {
   const avatar = p.author && p.author.avatarUrl
     ? `<img class="post-avatar" src="${escapeHTML(p.author.avatarUrl)}" alt="" />`
     : `<div class="post-avatar-fallback">${escapeHTML((p.author ? p.author.displayName : "?").slice(0, 2).toUpperCase())}</div>`;
 
   const canDelete = currentUser && (canModerate() || (p.author && p.author.id === currentUser.id));
+  const authorLink = p.author ? `/profile/${p.author.id}` : "#";
 
   return `
     <div class="post">
-      ${avatar}
+      <a href="${authorLink}">${avatar}</a>
       <div style="flex:1;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
           <div>
-            <span class="post-author">${escapeHTML(p.author ? p.author.displayName : "Unknown")}</span>
+            <a href="${authorLink}" class="post-author" style="text-decoration:none;">${escapeHTML(p.author ? p.author.displayName : "Unknown")}</a>
+            ${roleBadges(p.author)}
             <span class="post-time">${new Date(p.createdAt).toLocaleString()}</span>
           </div>
           ${canDelete ? `<button class="btn-ghost-sm" style="color:var(--danger);" data-delete-post="${p.id}">Delete</button>` : ""}
@@ -45,7 +54,7 @@ async function load() {
   document.title = `${thread.title} — Historical Campaign Studio`;
 
   root.innerHTML = `
-    <a href="/forum.html?category=${thread.categoryId}" class="eyebrow" style="text-decoration:underline;">&larr; Back to category</a>
+    <a href="/forum/${thread.categoryId}" class="eyebrow" style="text-decoration:underline;">&larr; Back to category</a>
     <h1 style="margin-top:10px;font-size:1.8rem;color:var(--teal-800);">${thread.pinned ? "📌 " : ""}${thread.locked ? "🔒 " : ""}${escapeHTML(thread.title)}</h1>
     <p style="margin-top:6px;font-size:0.85rem;color:var(--muted);">Started by ${escapeHTML(thread.author ? thread.author.displayName : "Unknown")}</p>
 
@@ -74,7 +83,7 @@ async function load() {
                 <button type="submit" class="btn btn-gold" style="margin-top:12px;">Post reply</button>
               </form>
             </div>`
-        : `<div class="notice" style="margin-top:20px;"><a href="/login.html">Sign in</a> to reply.</div>`
+        : `<div class="notice" style="margin-top:20px;"><a href="/login">Sign in with Discord</a> to reply.</div>`
     }
   `;
 
@@ -136,14 +145,15 @@ async function load() {
     deleteBtn.addEventListener("click", async () => {
       if (!confirm("Delete this whole thread?")) return;
       await fetch(`/api/forums/threads/${threadId}`, { method: "DELETE" });
-      window.location.href = `/forum.html?category=${thread.categoryId}`;
+      window.location.href = `/forum/${thread.categoryId}`;
     });
   }
 }
 
 document.addEventListener("hcs:session", (e) => {
   currentUser = e.detail.user;
-  threadId = new URLSearchParams(window.location.search).get("thread");
+  const pathMatch = window.location.pathname.match(/^\/thread\/(\d+)/);
+  threadId = pathMatch ? pathMatch[1] : new URLSearchParams(window.location.search).get("thread");
   if (!threadId) {
     document.getElementById("thread-root").innerHTML = `<div class="empty-state">No thread specified.</div>`;
     return;

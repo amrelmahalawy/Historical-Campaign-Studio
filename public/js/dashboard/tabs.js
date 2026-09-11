@@ -1,7 +1,7 @@
-let tabsCache = { tabs: [], roles: [], forms: [] };
+let tabsCache = { tabs: [], roles: [], forms: [], pages: [] };
 
 function tabModalHTML(tab) {
-  const t = tab || { type: "custom", visibility: "members", position: 0 };
+  const t = tab || { type: "page", visibility: "members", position: 0 };
   return `
     <h3>${tab ? "Edit tab" : "New tab"}</h3>
     <form id="tab-form">
@@ -20,10 +20,25 @@ function tabModalHTML(tab) {
       <div class="modal-field">
         <label for="tab-type">Type</label>
         <select id="tab-type" name="type">
-          <option value="custom" ${t.type === "custom" ? "selected" : ""}>Custom content page</option>
+          <option value="page" ${t.type === "page" ? "selected" : ""}>Page (block-based content)</option>
+          <option value="custom" ${t.type === "custom" ? "selected" : ""}>Custom content (raw HTML, legacy)</option>
           <option value="announcements" ${t.type === "announcements" ? "selected" : ""}>Announcements list</option>
-          <option value="forum" ${t.type === "forum" ? "selected" : ""}>Forums (links to /forum.html)</option>
+          <option value="forum" ${t.type === "forum" ? "selected" : ""}>Forums (links to /forum)</option>
           <option value="applications" ${t.type === "applications" ? "selected" : ""}>Application form</option>
+          <option value="org_units" ${t.type === "org_units" ? "selected" : ""}>Factions (links to /factions)</option>
+          <option value="games" ${t.type === "games" ? "selected" : ""}>Games (links to /games)</option>
+        </select>
+      </div>
+      <div class="modal-field" id="tab-page-field" style="${t.type === "page" ? "" : "display:none;"}">
+        <label for="tab-page">Page</label>
+        <select id="tab-page" name="pageId">
+          <option value="">Choose a page… (or create one in the Pages panel)</option>
+          ${tabsCache.pages
+            .map(
+              (p) =>
+                `<option value="${p.id}" ${tab && tab.page_id === p.id ? "selected" : ""}>${escapeHTML(p.title)}</option>`
+            )
+            .join("")}
         </select>
       </div>
       <div class="modal-field" id="tab-content-field" style="${t.type === "custom" ? "" : "display:none;"}">
@@ -81,6 +96,7 @@ function wireTabModal(tab) {
   typeSelect.addEventListener("change", () => {
     document.getElementById("tab-content-field").style.display = typeSelect.value === "custom" ? "" : "none";
     document.getElementById("tab-form-field").style.display = typeSelect.value === "applications" ? "" : "none";
+    document.getElementById("tab-page-field").style.display = typeSelect.value === "page" ? "" : "none";
   });
 
   const visSelect = document.getElementById("tab-visibility");
@@ -99,6 +115,7 @@ function wireTabModal(tab) {
       type: fd.get("type"),
       content: fd.get("content") || null,
       applicationFormId: fd.get("applicationFormId") ? Number(fd.get("applicationFormId")) : null,
+      pageId: fd.get("pageId") ? Number(fd.get("pageId")) : null,
       visibility: fd.get("visibility"),
       requiredRoleId: fd.get("requiredRoleId") ? Number(fd.get("requiredRoleId")) : null,
       position: Number(fd.get("position")) || 0

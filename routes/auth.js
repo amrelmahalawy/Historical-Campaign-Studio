@@ -2,6 +2,7 @@ const express = require("express");
 const db = require("../db");
 const { requireLogin } = require("../middleware/auth");
 const { publicUser } = require("../lib/users");
+const { logAction } = require("../lib/audit");
 const {
   PROVIDERS,
   randomString,
@@ -14,6 +15,12 @@ const {
 const router = express.Router();
 const BASE_URL = () => process.env.BASE_URL || "http://localhost:3000";
 
+// Discord is the only sign-in method. Google and Roblox can still be
+// *linked* to an existing account from /account, just not used to log in
+// with — this matches "just Discord for login, but let people link Gmail
+// and Roblox afterward".
+const LOGIN_PROVIDERS = ["discord"];
+
 function assertKnownProvider(req, res, next) {
   if (!PROVIDERS[req.params.provider]) {
     return res.status(404).send("Unknown provider.");
@@ -25,8 +32,11 @@ router.get("/:provider/start", assertKnownProvider, (req, res) => {
   const provider = req.params.provider;
   const mode = req.query.mode === "link" ? "link" : "login";
 
+  if (mode === "login" && !LOGIN_PROVIDERS.includes(provider)) {
+    return res.redirect("/login?error=discord_only");
+  }
   if (mode === "link" && !req.session.userId) {
-    return res.redirect("/login.html?error=must_be_signed_in");
+    return res.redirect("/login?error=must_be_signed_in");
   }
   if (!PROVIDERS[provider].clientId()) {
     return res.status(500).send(`${provider} OAuth is not configured. See .env.example.`);
@@ -52,13 +62,13 @@ router.get("/:provider/callback", assertKnownProvider, async (req, res) => {
   const pending = req.session.oauth;
 
   if (!pending || pending.provider !== provider || pending.state !== state) {
-    return res.redirect("/login.html?error=state_mismatch");
+    return res.redirect("/login?error=state_mismatch");
   }
   const { mode, verifier } = pending;
   delete req.session.oauth;
 
   if (!code) {
-    return res.redirect(`/login.html?error=${provider}_denied`);
+    return res.redirect(`/login?error=${provider}_denied`);
   }
 
   try {
@@ -75,10 +85,10 @@ router.get("/:provider/callback", assertKnownProvider, async (req, res) => {
 
     if (mode === "link") {
       if (!req.session.userId) {
-        return res.redirect("/login.html?error=must_be_signed_in");
+        return res.redirect("/login?error=must_be_signed_in");
       }
       if (existing && existing.user_id !== req.session.userId) {
-        return res.redirect("/account.html?error=already_linked_elsewhere");
+        return res.redirect("/account?error=already_linked_elsewhere");
       }
       if (!existing) {
         const alreadySameProviderCount = db
@@ -90,14 +100,16 @@ router.get("/:provider/callback", assertKnownProvider, async (req, res) => {
           `INSERT INTO linked_accounts (user_id, provider, provider_account_id, username, avatar_url, label)
            VALUES (?, ?, ?, ?, ?, ?)`
         ).run(req.session.userId, provider, identity.providerAccountId, identity.username, identity.avatarUrl, label);
+        logAction(req.session.userId, "account.link", "linked_account", null, { provider, username: identity.username });
       }
-      return res.redirect("/account.html?linked=1");
+      return res.redirect("/account?linked=1");
     }
 
-    // mode === "login"
+    // mode === "login" (Discord only)
     if (existing) {
       req.session.userId = existing.user_id;
-      return res.redirect("/index.html");
+      logAction(existing.user_id, "auth.login", "user", existing.user_id, { provider });
+      return res.redirect("/home");
     }
 
     const isFirstUserEver = db.prepare("SELECT COUNT(*) AS n FROM users").get().n === 0;
@@ -113,15 +125,20 @@ router.get("/:provider/callback", assertKnownProvider, async (req, res) => {
     ).run(userId, provider, identity.providerAccountId, identity.username, identity.avatarUrl);
 
     req.session.userId = userId;
-    res.redirect(isFirstUserEver ? "/dashboard.html?welcome=owner" : "/index.html");
+    logAction(userId, "auth.signup", "user", userId, { provider, owner: isFirstUserEver });
+    res.redirect(isFirstUserEver ? "/dashboard?welcome=owner" : "/home");
   } catch (err) {
     console.error(`${provider} OAuth error:`, err);
-    res.redirect(`/login.html?error=${provider}_failed`);
+    res.redirect(`/login?error=${provider}_failed`);
   }
 });
 
 router.get("/logout", (req, res) => {
-  req.session.destroy(() => res.redirect("/index.html"));
+  const userId = req.session.userId;
+  req.session.destroy(() => {
+    if (userId) logAction(userId, "auth.logout", "user", userId, null);
+    res.redirect("/home");
+  });
 });
 
 router.get("/session", (req, res) => {
@@ -149,6 +166,14 @@ router.post("/unlink", requireLogin, (req, res) => {
   }
 
   db.prepare("DELETE FROM linked_accounts WHERE id = ?").run(linkedAccountId);
+  logAction(req.session.userId, "account.unlink", "linked_account", linkedAccountId, { provider: account.provider });
+  res.json({ ok: true });
+});
+
+router.post("/theme", requireLogin, (req, res) => {
+  const { theme } = req.body || {};
+  if (!["light", "dark"].includes(theme)) return res.status(400).json({ error: "Invalid theme." });
+  db.prepare("UPDATE users SET theme = ? WHERE id = ?").run(theme, req.session.userId);
   res.json({ ok: true });
 });
 

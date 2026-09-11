@@ -52,6 +52,7 @@ router.get("/categories/:id/threads", (req, res) => {
       locked: !!t.locked,
       createdAt: t.created_at,
       postCount: t.postCount,
+      tags: JSON.parse(t.tags || "[]"),
       author: authorSummary(t.author_user_id)
     }))
   });
@@ -61,12 +62,13 @@ router.post("/categories/:id/threads", requireLogin, (req, res) => {
   const category = db.prepare("SELECT id FROM forum_categories WHERE id = ?").get(req.params.id);
   if (!category) return res.status(404).json({ error: "Category not found." });
 
-  const { title, body } = req.body || {};
+  const { title, body, tags } = req.body || {};
   if (!title || !body) return res.status(400).json({ error: "Title and a first post are required." });
+  const cleanTags = Array.isArray(tags) ? tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 6) : [];
 
   const threadResult = db
-    .prepare("INSERT INTO forum_threads (category_id, title, author_user_id) VALUES (?, ?, ?)")
-    .run(category.id, title, req.session.userId);
+    .prepare("INSERT INTO forum_threads (category_id, title, author_user_id, tags) VALUES (?, ?, ?, ?)")
+    .run(category.id, title, req.session.userId, JSON.stringify(cleanTags));
   db.prepare("INSERT INTO forum_posts (thread_id, author_user_id, body) VALUES (?, ?, ?)").run(
     threadResult.lastInsertRowid,
     req.session.userId,
@@ -90,6 +92,7 @@ router.get("/threads/:id", (req, res) => {
       pinned: !!thread.pinned,
       locked: !!thread.locked,
       createdAt: thread.created_at,
+      tags: JSON.parse(thread.tags || "[]"),
       author: authorSummary(thread.author_user_id)
     },
     posts: posts.map((p) => ({

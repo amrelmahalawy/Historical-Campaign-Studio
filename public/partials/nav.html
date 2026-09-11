@@ -1,25 +1,28 @@
 <header class="nav">
   <div class="nav-row">
-    <a href="/index.html" class="nav-brand">
+    <a href="/home" class="nav-brand">
       <span class="nav-mark">HCS</span>
-      <span class="nav-title">Historical Campaign Studio</span>
+      <span class="nav-title" id="nav-site-title">Historical Campaign Studio</span>
     </a>
 
     <nav class="nav-links" id="nav-links">
-      <a href="/index.html">Home</a>
-      <!-- dynamic tabs injected here by main.js -->
+      <a href="/home">Home</a>
+      <a href="/players">Players</a>
     </nav>
 
-    <div class="nav-auth" id="nav-auth-slot"></div>
-
+    <div class="nav-auth" id="nav-auth-slot">
+      <button class="icon-btn" id="theme-toggle" title="Toggle theme" aria-label="Toggle theme">🌙</button>
+    </div>
     <button class="nav-toggle" id="nav-toggle" aria-label="Toggle menu" aria-expanded="false">
       <span></span><span></span><span></span>
     </button>
   </div>
 
   <div class="nav-mobile" id="nav-mobile">
-    <a href="/index.html">Home</a>
+    <a href="/home">Home</a>
+    <a href="/players">Players</a>
     <div id="nav-links-mobile"></div>
+    <button class="btn btn-muted btn-full" id="theme-toggle-mobile" style="margin-top:8px;">Toggle theme</button>
     <div id="nav-mobile-auth-slot"></div>
   </div>
 </header>

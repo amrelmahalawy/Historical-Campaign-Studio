@@ -129,6 +129,24 @@ async function renderAnnouncementsTab(root) {
     .join("");
 }
 
+async function renderPageTab(root, tab) {
+  if (!tab.page_id) {
+    root.innerHTML = `<div class="empty-state">This tab isn't connected to a page yet.</div>`;
+    return;
+  }
+  const pageRes = await fetch(`/api/pages/by-id/${tab.page_id}`);
+  if (!pageRes.ok) {
+    root.innerHTML = `<div class="empty-state">That page is no longer available.</div>`;
+    return;
+  }
+  const { page } = await pageRes.json();
+  root.innerHTML = `
+    <p class="eyebrow">${escapeHTML(tab.label)}</p>
+    <h1 style="margin-top:10px;font-size:2rem;color:var(--teal-800);">${escapeHTML(page.title)}</h1>
+    <div style="margin-top:16px;">${renderBlocks(page.blocks)}</div>
+  `;
+}
+
 function renderCustomTab(root, tab) {
   root.innerHTML = `
     <p class="eyebrow">${escapeHTML(tab.label)}</p>
@@ -138,8 +156,8 @@ function renderCustomTab(root, tab) {
 
 async function init() {
   const root = document.getElementById("tab-root");
-  const params = new URLSearchParams(window.location.search);
-  const slug = params.get("slug");
+  const pathMatch = window.location.pathname.match(/^\/t\/([^/]+)/);
+  const slug = pathMatch ? decodeURIComponent(pathMatch[1]) : new URLSearchParams(window.location.search).get("slug");
   if (!slug) {
     root.innerHTML = `<div class="empty-state">No tab specified.</div>`;
     return;
@@ -147,7 +165,7 @@ async function init() {
 
   const res = await fetch(`/api/tabs/${encodeURIComponent(slug)}`);
   if (!res.ok) {
-    root.innerHTML = `<div class="empty-state">You don't have access to this, or it doesn't exist. <a href="/login.html">Sign in</a>?</div>`;
+    root.innerHTML = `<div class="empty-state">You don't have access to this, or it doesn't exist. <a href="/login">Sign in</a>?</div>`;
     return;
   }
   const { tab } = await res.json();
@@ -155,6 +173,10 @@ async function init() {
 
   if (tab.type === "applications") return renderApplicationsTab(root, tab);
   if (tab.type === "announcements") return renderAnnouncementsTab(root);
+  if (tab.type === "page") return renderPageTab(root, tab);
+  if (tab.type === "forum") return void (window.location.href = "/forum");
+  if (tab.type === "org_units") return void (window.location.href = "/factions");
+  if (tab.type === "games") return void (window.location.href = "/games");
   return renderCustomTab(root, tab);
 }
 

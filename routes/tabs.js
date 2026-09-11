@@ -39,11 +39,12 @@ router.get("/admin/all", requirePermission(PERMISSIONS.TABS_MANAGE), (req, res) 
   const tabs = db.prepare("SELECT * FROM tabs ORDER BY position ASC, id ASC").all();
   const roles = db.prepare("SELECT id, name, color FROM roles ORDER BY position DESC").all();
   const forms = db.prepare("SELECT id, title FROM application_forms ORDER BY created_at DESC").all();
-  res.json({ tabs, roles, forms });
+  const pages = db.prepare("SELECT id, title, slug FROM pages WHERE is_home = 0 ORDER BY title ASC").all();
+  res.json({ tabs, roles, forms, pages });
 });
 
 router.post("/", requirePermission(PERMISSIONS.TABS_MANAGE), (req, res) => {
-  const { slug, label, icon, type, content, visibility, requiredRoleId, applicationFormId, position } =
+  const { slug, label, icon, type, content, visibility, requiredRoleId, applicationFormId, pageId, position } =
     req.body || {};
   if (!slug || !label || !type) {
     return res.status(400).json({ error: "Slug, label, and type are required." });
@@ -51,8 +52,8 @@ router.post("/", requirePermission(PERMISSIONS.TABS_MANAGE), (req, res) => {
   try {
     const result = db
       .prepare(
-        `INSERT INTO tabs (slug, label, icon, type, content, application_form_id, visibility, required_role_id, position)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO tabs (slug, label, icon, type, content, application_form_id, page_id, visibility, required_role_id, position)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         String(slug).trim().toLowerCase().replace(/\s+/g, "-"),
@@ -61,6 +62,7 @@ router.post("/", requirePermission(PERMISSIONS.TABS_MANAGE), (req, res) => {
         type,
         content || null,
         applicationFormId || null,
+        pageId || null,
         visibility || "members",
         requiredRoleId || null,
         Number(position) || 0
@@ -75,11 +77,11 @@ router.put("/:id", requirePermission(PERMISSIONS.TABS_MANAGE), (req, res) => {
   const tab = db.prepare("SELECT * FROM tabs WHERE id = ?").get(req.params.id);
   if (!tab) return res.status(404).json({ error: "Tab not found." });
 
-  const { slug, label, icon, type, content, visibility, requiredRoleId, applicationFormId, position } =
+  const { slug, label, icon, type, content, visibility, requiredRoleId, applicationFormId, pageId, position } =
     req.body || {};
 
   db.prepare(
-    `UPDATE tabs SET slug = ?, label = ?, icon = ?, type = ?, content = ?, application_form_id = ?,
+    `UPDATE tabs SET slug = ?, label = ?, icon = ?, type = ?, content = ?, application_form_id = ?, page_id = ?,
      visibility = ?, required_role_id = ?, position = ? WHERE id = ?`
   ).run(
     slug ? String(slug).trim().toLowerCase().replace(/\s+/g, "-") : tab.slug,
@@ -88,6 +90,7 @@ router.put("/:id", requirePermission(PERMISSIONS.TABS_MANAGE), (req, res) => {
     type || tab.type,
     content !== undefined ? content : tab.content,
     applicationFormId !== undefined ? applicationFormId : tab.application_form_id,
+    pageId !== undefined ? pageId : tab.page_id,
     visibility || tab.visibility,
     requiredRoleId !== undefined ? requiredRoleId : tab.required_role_id,
     position !== undefined ? Number(position) : tab.position,

@@ -18,15 +18,21 @@
       </div>
       <nav class="dash-nav" id="dash-nav">
         <button class="dash-nav-item" data-panel-link="overview">Overview</button>
+        <button class="dash-nav-item" data-panel-link="pages" data-requires="pages.manage">Pages</button>
         <button class="dash-nav-item" data-panel-link="tabs" data-requires="tabs.manage">Site tabs</button>
+        <button class="dash-nav-item" data-panel-link="org-units" data-requires="org.manage">Factions</button>
         <button class="dash-nav-item" data-panel-link="announcements" data-requires="announcements.manage">Announcements</button>
         <button class="dash-nav-item" data-panel-link="forums" data-requires="forums.manage">Forums</button>
         <button class="dash-nav-item" data-panel-link="applications" data-requires="applications.manage,applications.review">Applications</button>
+        <button class="dash-nav-item" data-panel-link="games" data-requires="games.manage">Games</button>
+        <button class="dash-nav-item" data-panel-link="career" data-requires="career.manage">Career & medals</button>
         <button class="dash-nav-item" data-panel-link="roles" data-requires="roles.manage">Roles</button>
         <button class="dash-nav-item" data-panel-link="users" data-requires="users.manage">Members</button>
+        <button class="dash-nav-item" data-panel-link="logs" data-requires="logs.view">Audit log</button>
+        <button class="dash-nav-item" data-panel-link="settings" data-requires="settings.manage">Site settings</button>
       </nav>
       <div class="dash-sidebar-footer">
-        <a href="/index.html">&larr; Back to site</a>
+        <a href="/home">&larr; Back to site</a>
       </div>
     </aside>
 
@@ -38,12 +44,18 @@
       </div>
       <div class="dash-content">
         <div class="dash-panel" data-panel="overview"></div>
+        <div class="dash-panel" data-panel="pages"></div>
         <div class="dash-panel" data-panel="tabs"></div>
+        <div class="dash-panel" data-panel="org-units"></div>
         <div class="dash-panel" data-panel="announcements"></div>
         <div class="dash-panel" data-panel="forums"></div>
         <div class="dash-panel" data-panel="applications"></div>
+        <div class="dash-panel" data-panel="games"></div>
+        <div class="dash-panel" data-panel="career"></div>
         <div class="dash-panel" data-panel="roles"></div>
         <div class="dash-panel" data-panel="users"></div>
+        <div class="dash-panel" data-panel="logs"></div>
+        <div class="dash-panel" data-panel="settings"></div>
       </div>
     </div>
   </div>
@@ -52,7 +64,7 @@
     <p class="eyebrow">Dashboard</p>
     <h1 style="margin-top:10px;font-size:1.8rem;color:var(--teal-800);">You don't have access to this yet.</h1>
     <p style="margin-top:12px;color:var(--muted);">Ask studio leadership for a role with dashboard access.</p>
-    <a href="/index.html" class="btn btn-outline" style="margin-top:20px;display:inline-flex;">Back to site</a>
+    <a href="/home" class="btn btn-outline" style="margin-top:20px;display:inline-flex;">Back to site</a>
   </div>
 
   <!-- Shared modal used by every panel for create/edit forms -->
@@ -63,10 +75,16 @@
   <script src="/js/dashboard/router.js"></script>
   <script src="/js/dashboard/overview.js"></script>
   <script src="/js/dashboard/tabs.js"></script>
+  <script src="/js/dashboard/pages.js"></script>
+  <script src="/js/dashboard/org-units.js"></script>
   <script src="/js/dashboard/announcements.js"></script>
   <script src="/js/dashboard/forums.js"></script>
   <script src="/js/dashboard/applications.js"></script>
+  <script src="/js/dashboard/games.js"></script>
+  <script src="/js/dashboard/career.js"></script>
   <script src="/js/dashboard/roles.js"></script>
   <script src="/js/dashboard/users.js"></script>
+  <script src="/js/dashboard/logs.js"></script>
+  <script src="/js/dashboard/settings.js"></script>
 </body>
 </html>
