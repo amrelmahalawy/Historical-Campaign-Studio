@@ -1,21 +1,52 @@
 {
   "name": "hcs-platform",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Historical Campaign Studio site + staff dashboard: accounts, roles, tabs, forums, hiring, announcements.",
-  "type": "commonjs",
+  "description": "Historical Campaign Studio — community site and staff dashboard (Next.js).",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.9.0"
   },
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
-    "make-owner": "node scripts/make-owner.js"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:import": "node scripts/import-sqlite.mjs",
+    "make-owner": "node scripts/make-owner.mjs"
   },
   "dependencies": {
-    "better-sqlite3": "^11.3.0",
-    "dotenv": "16.4.5",
-    "express": "4.19.2",
-    "express-session": "1.18.0"
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/s3-request-presigner": "^3.1185.0",
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20",
+    "d3-geo": "^3.1.2",
+    "next": "^16.5.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "server-only": "^0.0.1",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/d3-geo": "^3.1.1",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "better-sqlite3": "^12.11.1",
+    "dotenv": "^18.0.10",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
   }
 }

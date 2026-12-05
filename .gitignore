@@ -1,5 +1,15 @@
 node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
 .env
+.env.local
 *.log
-data/*.sqlite
-data/*.sqlite-journal
+
+# The SQLite database holds real accounts and session data — never commit it.
+data/*
+!data/.gitkeep
+.neon
+
+.superpowers/
