@@ -1,8 +1,13 @@
 import "server-only";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 
-/** Every page reads the session, so after a change re-render everything. */
+/**
+ * Every page reads the session, so after a change re-render everything, with fresh settings and
+ * factions (lib/data.ts caches both). Server Actions only: updateTag throws anywhere else.
+ */
 export function refreshAll() {
+  updateTag("settings");
+  updateTag("units");
   revalidatePath("/", "layout");
 }
 

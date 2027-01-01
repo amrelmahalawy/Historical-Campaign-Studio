@@ -1,11 +1,12 @@
 # Historical Campaign Studio platform
 
-The community site for a WWII Roblox studio: a campaign-map home page, factions
-and unit rosters, game pages with patch notes, forums, applications, member
-service records, and a staff dashboard to run all of it.
+The community site for a WWII Roblox studio: a live battle on the home page,
+animated maps of the war's campaigns, game pages with version timelines,
+factions and unit rosters, a feed, forums, applications, member service records
+with medals and dog tags, and a staff console with task boards and releases.
 
 Built with Next.js 16 (App Router, Server Actions), React 19, Tailwind CSS 4,
-and Neon Postgres.
+Neon Postgres and Neon Object Storage.
 
 ## Running it
 
@@ -23,7 +24,7 @@ npm run make-owner -- 12              # by member id (the number in /profile/12)
 npm run make-owner -- "Display Name"
 ```
 
-Other scripts: `npm run build`, `npm start`, `npm run typecheck`.
+Other scripts: `npm run build`, `npm start`, `npm test`, `npm run typecheck`.
 
 ## Configuration
 
@@ -37,23 +38,37 @@ Copy `.env.example` to `.env`. `neon deploy` fills in the database variables.
 | `SESSION_SECRET` | Signs the OAuth state cookie; 32+ characters, required in production |
 | `DISCORD_CLIENT_ID` / `_SECRET` | Sign-in (the only sign-in method) |
 | `GOOGLE_…`, `ROBLOX_…` | Optional accounts members can link |
-| `GAME_API_KEY` | Lets the Roblox game report stats |
+| `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Neon Object Storage, for uploaded pictures |
+| `CRON_SECRET` | Lets Vercel Cron run the nightly clean-up of unused uploads; 16+ random characters |
+| `GAME_API_KEY` | Old single key for the Roblox game. New servers use keys from the console (Dashboard, API keys) |
 | `APPLICATIONS_WEBHOOK_URL`, `DIVISION_WEBHOOK_URL`, `CAREER_WEBHOOK_URL` | Optional Discord webhooks |
 
 OAuth redirect URIs to register with each provider: `{BASE_URL}/auth/{discord|google|roblox}/callback`.
 
-### Game stats API
+### Roblox game API
 
-The game server reports match results:
+Game servers save player profiles, report stats and send live player counts.
+Keys are made in the console, one per game. The endpoints, limits and a Luau
+example are in [docs/roblox-api.md](docs/roblox-api.md).
 
-```
-POST /api/game/stats
-x-api-key: <GAME_API_KEY>
-{ "robloxUserId": 123, "kills": 4, "deaths": 2, "assists": 1, "win": true, "playtimeMinutes": 12 }
-```
+## Deploying to Vercel
 
-Values are added to the member's totals. Accounts that haven't linked Roblox
-get a `202` and are skipped.
+`vercel.json` runs the site in Frankfurt (`fra1`), next to the Neon database,
+and schedules the nightly upload clean-up.
+
+1. Import the repository in Vercel. The framework preset is Next.js; the build
+   command and output need no changes.
+2. In Project Settings, Environment Variables, add every variable from the
+   table above for Production. Set `BASE_URL` to the site's `https://` address,
+   and use new values for `SESSION_SECRET` and `CRON_SECRET`.
+3. Run `npm run db:migrate` against the production database before the first
+   deploy, and again after any change in `db/migrations`.
+4. At Discord, Google and Roblox, add the redirect address
+   `{BASE_URL}/auth/{provider}/callback`.
+5. Deploy, sign in with Discord, and upload a picture to check storage.
+
+Vercel's free Hobby plan is for non-commercial use. A studio that earns from
+its games should check the terms or use Pro.
 
 ## Moving from the old Express/SQLite version
 

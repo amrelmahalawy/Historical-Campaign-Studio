@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { DiscordIcon } from "@/components/icons";
-import { Avatar, Field, Input, Notice, PageTitle, buttonClass, formatDate } from "@/components/ui";
-import { unlinkAccount, updateDisplayName } from "@/lib/actions/account";
+import { ImageDrop } from "@/components/image-drop";
+import { Avatar, Field, Input, Notice, PageTitle, Select, Textarea, buttonClass, formatDate } from "@/components/ui";
+import { unlinkAccount, updateDisplayName, updateProfile } from "@/lib/actions/account";
 import { withdrawApplication } from "@/lib/actions/applications";
 import { requireUserPage } from "@/lib/auth";
-import { query } from "@/lib/db";
+import { one, query } from "@/lib/db";
+import { BLOOD_GROUPS } from "@/lib/dogtags";
+import type { MediaRow } from "@/lib/media/rules";
 import { isConfigured, type Provider } from "@/lib/oauth";
+import { titlesHeldBy } from "@/lib/titles/queries";
 import { StatusPill } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Your account" };
@@ -35,7 +39,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
     .find((k) => MESSAGES[k] || k.startsWith("error="));
   const msg = msgKey ? MESSAGES[msgKey] || { tone: "error" as const, text: "Linking didn't finish. Try again." } : null;
 
-  const [links, apps] = await Promise.all([
+  const [links, apps, profile, titles] = await Promise.all([
     query<{ id: number; provider: Provider; username: string | null; avatar_url: string | null; label: string | null; linked_at: Date }>(
       "SELECT id, provider, username, avatar_url, label, linked_at FROM linked_accounts WHERE user_id = $1 ORDER BY provider, linked_at",
       [me.id]
@@ -44,14 +48,22 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
       `SELECT s.id, s.form_id, f.title, s.status, s.created_at FROM application_submissions s
        JOIN application_forms f ON f.id = s.form_id WHERE s.user_id = $1 ORDER BY s.created_at DESC LIMIT 20`,
       [me.id]
-    )
+    ),
+    one<{ bio: string | null; blood_group: string | null; title_id: number | null; banner: MediaRow | null }>(
+      `SELECT u.bio, u.blood_group, u.title_id,
+              CASE WHEN m.id IS NULL THEN NULL
+                   ELSE json_build_object('id', m.id, 'bucket', m.bucket, 'key', m.key, 'width', m.width, 'height', m.height, 'bytes', m.bytes) END AS banner
+       FROM users u LEFT JOIN media m ON m.id = u.banner_media_id AND m.bucket = 'media' WHERE u.id = $1`,
+      [me.id]
+    ),
+    titlesHeldBy(me.id)
   ]);
 
   return (
     <div className="mx-auto max-w-4xl px-5 py-12 sm:px-8">
       <PageTitle
         title="Your account"
-        lead="Your name, the accounts you sign in with, and your applications."
+        lead="Your name and profile, the accounts you sign in with, and your applications."
         actions={
           <Link href={`/profile/${me.id}`} className={buttonClass("quiet")}>
             View your service record
@@ -71,6 +83,46 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
             <Input name="displayName" defaultValue={me.displayName} maxLength={40} required />
           </Field>
           <SubmitButton>Save name</SubmitButton>
+        </ActionForm>
+      </section>
+
+      <section id="profile" className="mt-10 grid scroll-mt-24 gap-6 border-t border-line pt-8 sm:grid-cols-[14rem_1fr]">
+        <div>
+          <h2 className="text-2xl">Profile</h2>
+          <p className="mt-2 text-sm text-muted">What other members see on your service record.</p>
+        </div>
+        <ActionForm action={updateProfile} className="max-w-xl space-y-5">
+          <Field label="Bio" hint="Up to 500 characters, plain text.">
+            <Textarea name="bio" defaultValue={profile?.bio ?? ""} rows={4} maxLength={500} />
+          </Field>
+          <div>
+            <p className="mb-1.5 text-sm font-medium">Banner</p>
+            <p className="mb-2 text-sm text-muted">The wide picture behind your photo. Without one, your faction&apos;s colour is used.</p>
+            <ImageDrop name="banner" bucket="media" max={1} initial={profile?.banner ? [profile.banner] : []} />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Title shown under your name" hint={titles.length ? undefined : "You don't hold any titles yet."}>
+              <Select name="titleId" defaultValue={profile?.title_id ?? ""} disabled={titles.length === 0}>
+                <option value="">None</option>
+                {titles.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Blood group" hint="Optional, for roleplay. Stamped on your dog tags.">
+              <Select name="bloodGroup" defaultValue={profile?.blood_group ?? ""}>
+                <option value="">Not set</option>
+                {BLOOD_GROUPS.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <SubmitButton>Save profile</SubmitButton>
         </ActionForm>
       </section>
 

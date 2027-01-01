@@ -1,34 +1,39 @@
 import Link from "next/link";
 import { footerColumns, getSettings } from "@/lib/data";
-import { Contours } from "./contours";
 import { Mark } from "./icons";
+
+const LEGAL = [
+  { href: "/rules", label: "Rules" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/terms", label: "Terms" }
+];
 
 export async function SiteFooter() {
   const settings = await getSettings();
   const columns = footerColumns(settings);
+  const name = settings.site_name || "Historical Campaign Studio";
   return (
-    <footer className="relative mt-24 overflow-hidden bg-night text-[#c9d4d6] [--contour:#22384a]">
-      <Contours seed={41} hills={[[1180, 120, 8], [240, 520, 7]]} className="absolute inset-0 h-full w-full" />
-      <div className="relative mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.3fr_repeat(3,1fr)]">
+    <footer data-theme="dark" className="mt-24 border-t border-line bg-paper text-ink">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.3fr_repeat(3,1fr)]">
         <div className="max-w-xs">
-          <div className="flex items-center gap-2.5 text-[#eef2ee]">
-            <Mark size={28} />
-            <span className="font-display text-xl font-semibold tracking-wide">{settings.site_name}</span>
+          <div className="flex items-center gap-2.5">
+            <Mark size={30} />
+            <span className="font-display text-2xl font-bold">{name}</span>
           </div>
-          {settings.footer_blurb && <p className="mt-3 text-[0.95rem] leading-relaxed text-[#9fb0b6]">{settings.footer_blurb}</p>}
+          {settings.footer_blurb && <p className="mt-3 text-[0.95rem] leading-relaxed text-muted">{settings.footer_blurb}</p>}
         </div>
         {columns.map((col) => (
           <nav key={col.title} aria-label={col.title}>
-            <h2 className="font-display text-lg text-[#eef2ee]">{col.title}</h2>
+            <h2 className="text-xl">{col.title}</h2>
             <ul className="mt-3 space-y-2 text-[0.95rem]">
               {col.links.map((l) => (
                 <li key={l.label + l.url}>
                   {l.url.startsWith("/") ? (
-                    <Link href={l.url} className="text-[#9fb0b6] hover:text-[#eef2ee]">
+                    <Link href={l.url} className="text-muted hover:text-ink">
                       {l.label}
                     </Link>
                   ) : (
-                    <a href={l.url} target="_blank" rel="noreferrer noopener" className="text-[#9fb0b6] hover:text-[#eef2ee]">
+                    <a href={l.url} target="_blank" rel="noreferrer noopener" className="text-muted hover:text-ink">
                       {l.label}
                     </a>
                   )}
@@ -38,10 +43,23 @@ export async function SiteFooter() {
           </nav>
         ))}
       </div>
-      <div className="relative border-t border-white/8">
-        <p className="mx-auto max-w-7xl px-5 py-5 text-sm text-[#7d8f96] sm:px-8">
-          © {new Date().getFullYear()} {settings.site_name}. Not affiliated with Roblox Corporation.
-        </p>
+      <div className="border-t border-line">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-5 text-sm text-muted sm:px-8">
+          <p>
+            © {new Date().getFullYear()} {name}. Not affiliated with Roblox Corporation.
+          </p>
+          <nav aria-label="Rules and policies">
+            <ul className="flex gap-5">
+              {LEGAL.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className="hover:text-ink">
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
       </div>
     </footer>
   );

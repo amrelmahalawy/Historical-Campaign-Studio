@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Image from "next/image";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { UnitFields } from "@/components/admin-fields";
+import { ImageDrop } from "@/components/image-drop";
 import { MemberPicker } from "@/components/pickers";
 import { Avatar, Field, Input, PageTitle, Select, buttonClass } from "@/components/ui";
 import { canManageUnit, hasGlobalOrgManage, manageableUnitIds } from "@/lib/access";
 import { addUnitMember, addUnitStaff, deleteUnit, removeUnitMember, removeUnitStaff, saveUnit } from "@/lib/actions/org";
-import { deleteRankForm, moveRankForm, saveRankForm, setMemberRankForm } from "@/lib/actions/ranks";
+import { deleteRankForm, moveRankForm, saveRankForm, setMemberRankForm, setRankInsignia } from "@/lib/actions/ranks";
 import { staffPage } from "@/lib/dashboard";
 import { getUnits, memberPicklist, unitPaths } from "@/lib/data";
 import { query } from "@/lib/db";
@@ -115,7 +117,7 @@ export default async function UnitAdmin({ params }: PageProps<"/dashboard/factio
       {unit.parent_id === null ? (
         <section className="space-y-4 border-t border-line pt-8">
           <h2 className="text-2xl">Rank ladder</h2>
-          <p className="text-muted">Highest rank first. Every unit in this faction uses this ladder.</p>
+          <p className="text-muted">Highest rank first. Every unit in this faction uses this ladder. Each rank can have an insignia picture, shown next to the rank on profiles.</p>
           <ActionForm action={saveRankForm} resetOnSuccess className="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-line p-4">
             <input type="hidden" name="factionId" value={id} />
             <Field label="New rank (added at the top)" className="min-w-64 flex-1">
@@ -128,6 +130,22 @@ export default async function UnitAdmin({ params }: PageProps<"/dashboard/factio
               {ladder.map((r, i) => (
                 <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                   <span className="w-8 font-record text-sm text-muted">{ladder.length - i}</span>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded border border-line bg-surface" title={r.insignia ? "Insignia" : "No insignia yet"}>
+                    {r.insignia ? (
+                      <Image
+                        src={`/media/${r.insignia.key}`}
+                        alt={`${r.name} insignia`}
+                        width={r.insignia.width}
+                        height={r.insignia.height}
+                        sizes="32px"
+                        className="max-h-8 w-auto max-w-8 object-contain"
+                      />
+                    ) : (
+                      <span aria-hidden className="text-xs text-muted">
+                        None
+                      </span>
+                    )}
+                  </span>
                   <ActionForm action={saveRankForm} className="flex flex-1 items-center gap-2">
                     <input type="hidden" name="factionId" value={id} />
                     <input type="hidden" name="rankId" value={r.id} />
@@ -160,6 +178,20 @@ export default async function UnitAdmin({ params }: PageProps<"/dashboard/factio
                       Delete
                     </SubmitButton>
                   </ActionForm>
+                  <details className="w-full">
+                    <summary className="cursor-pointer text-sm text-muted hover:text-ink">{r.insignia ? "Change insignia" : "Add insignia"}</summary>
+                    <ActionForm action={setRankInsignia} className="mt-3 max-w-md space-y-3">
+                      <input type="hidden" name="rankId" value={r.id} />
+                      <p className="text-sm text-muted">A small picture, ideally square with a transparent background. Remove it and save to clear.</p>
+                      <ImageDrop
+                        name="insignia"
+                        bucket="media"
+                        max={1}
+                        initial={r.insignia ? [{ ...r.insignia, bucket: "media", bytes: 0 }] : []}
+                      />
+                      <SubmitButton size="sm">Save insignia</SubmitButton>
+                    </ActionForm>
+                  </details>
                 </li>
               ))}
             </ol>

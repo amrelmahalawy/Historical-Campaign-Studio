@@ -5,9 +5,9 @@ import { FooterEditor } from "@/components/list-editors";
 import { BannerPreview, CountedInput, CountedTextarea, HeroPreview, MarkdownField, SectionNav, UnsavedBar } from "@/components/settings-client";
 import { Checkbox, Field, Input, PageTitle, Select, formatDate } from "@/components/ui";
 import { saveFooter, saveSettings } from "@/lib/actions/content";
-import { CAMPAIGNS } from "@/lib/campaigns";
+import { CAMPAIGN_LIST } from "@/lib/campaigns";
 import { staffPage } from "@/lib/dashboard";
-import { footerColumns, getSettings } from "@/lib/data";
+import { footerColumns, loadSettings } from "@/lib/data";
 import { FIXED_PAGES, type FixedPage } from "@/lib/fixed-pages";
 import { one } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -36,7 +36,7 @@ function Section({ id, title, lead, children }: { id: string; title: string; lea
 export default async function SettingsPage() {
   await staffPage("/dashboard/settings", PERMISSIONS.SETTINGS_MANAGE);
   const [s, last] = await Promise.all([
-    getSettings(),
+    loadSettings(),
     one<{ actor: string | null; created_at: Date }>(
       `SELECT u.display_name AS actor, a.created_at FROM audit_log a LEFT JOIN users u ON u.id = a.actor_user_id
        WHERE a.action IN ('settings.update', 'settings.footer') ORDER BY a.created_at DESC LIMIT 1`
@@ -79,9 +79,9 @@ export default async function SettingsPage() {
                   </Field>
                   <Field label="Campaign the map opens on" hint="Visitors can switch campaigns on the map; this is the one they see first.">
                     <Select name="home_campaign" defaultValue={s.home_campaign || "normandy"}>
-                      {CAMPAIGNS.map((c) => (
+                      {CAMPAIGN_LIST.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}, {c.date.year} ({c.operation})
+                          {c.name}, {c.year} ({c.operation})
                         </option>
                       ))}
                     </Select>

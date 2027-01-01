@@ -2,7 +2,13 @@ import "server-only";
 import { fail } from "./action";
 import { one, query } from "./db";
 
-export type Rank = { id: number; name: string; rank_order: number };
+export type Rank = {
+  id: number;
+  name: string;
+  rank_order: number;
+  /** The insignia picture (public bucket), if one was uploaded in the ladder editor. */
+  insignia: { id: number; key: string; width: number; height: number } | null;
+};
 
 /** The top-level unit (faction) that holds `unitId`, or null if the unit doesn't exist. */
 export async function factionIdOf(unitId: number): Promise<number | null> {
@@ -20,7 +26,13 @@ export async function factionIdOf(unitId: number): Promise<number | null> {
 
 /** A faction's ladder, highest rank first. */
 export async function ranksFor(factionId: number): Promise<Rank[]> {
-  return query<Rank>("SELECT id, name, rank_order FROM faction_ranks WHERE faction_unit_id = $1 ORDER BY rank_order DESC", [factionId]);
+  return query<Rank>(
+    `SELECT r.id, r.name, r.rank_order,
+            CASE WHEN m.id IS NULL THEN NULL ELSE json_build_object('id', m.id, 'key', m.key, 'width', m.width, 'height', m.height) END AS insignia
+     FROM faction_ranks r LEFT JOIN media m ON m.id = r.insignia_media_id AND m.bucket = 'media'
+     WHERE r.faction_unit_id = $1 ORDER BY r.rank_order DESC`,
+    [factionId]
+  );
 }
 
 /** The faction's ladder for any unit inside it. */
@@ -30,9 +42,9 @@ export async function ranksForUnit(unitId: number): Promise<Rank[]> {
 }
 
 /** A rank must come from the ladder of the faction the member's unit sits in. Returns the rank, or fails with a message. */
-export async function rankForUnit(unitId: number, rankId: number): Promise<Rank> {
+export async function rankForUnit(unitId: number, rankId: number): Promise<Omit<Rank, "insignia">> {
   const faction = await factionIdOf(unitId);
-  const rank = await one<Rank & { faction_unit_id: number }>(
+  const rank = await one<Omit<Rank, "insignia"> & { faction_unit_id: number }>(
     "SELECT id, name, rank_order, faction_unit_id FROM faction_ranks WHERE id = $1",
     [rankId]
   );

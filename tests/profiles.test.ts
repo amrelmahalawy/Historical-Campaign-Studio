@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { BatchBody, BatchEntry } from "@/lib/profiles/schemas";
 import { DEFAULT_PROFILE, MAX_PROFILE_BYTES, applyDelta, isStatKey, levelFor, parseProfile, type GameProfile } from "@/lib/profiles/rules";
 
 test("parseProfile accepts the default profile", () => {
@@ -76,7 +77,10 @@ test("reserved names are never stat keys", () => {
 });
 
 test("applyDelta reads only a profile's own stats, never inherited ones", () => {
-  const out = applyDelta({ ...DEFAULT_PROFILE }, { stats: { constructor: 2, __proto__: 3, kills: 1 } as Record<string, number> });
+  // JSON.parse makes "__proto__" an own key, as a request body would; an object literal wouldn't.
+  const stats = JSON.parse('{"constructor": 2, "__proto__": 3, "prototype": 4, "kills": 1}') as Record<string, number>;
+  assert.ok(Object.hasOwn(stats, "__proto__"));
+  const out = applyDelta({ ...DEFAULT_PROFILE }, { stats });
   assert.equal(Object.getPrototypeOf(out.stats), Object.prototype);
   assert.deepEqual(Object.keys(out.stats), ["kills"]);
   assert.equal(out.stats.kills, 1);
@@ -86,4 +90,27 @@ test("applyDelta reads only a profile's own stats, never inherited ones", () => 
 test("applyDelta treats a missing stat as 0 even when the name exists on Object.prototype", () => {
   const out = applyDelta({ ...DEFAULT_PROFILE, stats: { kills: 1 } }, { stats: { toString: 4 } as Record<string, number> });
   assert.equal(out.stats.toString, 4);
+});
+
+test("batch entries reject reserved stat names sent as JSON, before anything copies them", () => {
+  for (const name of ["__proto__", "constructor", "prototype"]) {
+    const r = BatchEntry.safeParse(JSON.parse(`{"robloxUserId":"1","stats":{"${name}":1}}`));
+    assert.equal(r.success, false, name);
+    if (!r.success) assert.match(r.error.issues[0].message, /reserved word/);
+  }
+});
+
+test("batch entries accept good stats and reject bad shapes", () => {
+  const ok = BatchEntry.safeParse(JSON.parse('{"robloxUserId":123,"xp":5,"stats":{"kills":2}}'));
+  assert.equal(ok.success, true);
+  if (ok.success) assert.deepEqual(ok.data, { robloxUserId: "123", xp: 5, stats: { kills: 2 } });
+  assert.equal(BatchEntry.safeParse(JSON.parse('{"robloxUserId":"1"}')).success, true);
+  for (const bad of ['{"robloxUserId":"1","stats":null}', '{"robloxUserId":"1","stats":[1]}', '{"robloxUserId":"1","stats":{"Kills":1}}', '{"robloxUserId":"x"}']) {
+    assert.equal(BatchEntry.safeParse(JSON.parse(bad)).success, false, bad);
+  }
+  const tooMany = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`s${i}`, 1]));
+  assert.equal(BatchEntry.safeParse({ robloxUserId: "1", stats: tooMany }).success, false);
+  const entries = Array.from({ length: 51 }, () => ({ robloxUserId: "1" }));
+  assert.equal(BatchBody.safeParse({ entries }).success, false);
+  assert.equal(BatchBody.safeParse({ entries: entries.slice(0, 50) }).success, true);
 });

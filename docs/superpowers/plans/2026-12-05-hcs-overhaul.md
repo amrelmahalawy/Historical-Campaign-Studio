@@ -250,6 +250,66 @@
 
 ---
 
+### Task 6c: Medals by faction and nation (spec §12)
+
+Runs alongside the map tasks (no shared files).
+
+**Files:**
+- Create: `db/migrations/010_unit_medals.sql`, `lib/medals/rules.ts` (pure), `lib/medals/queries.ts`, `components/ribbon-rack.tsx`, `components/medal-case.tsx`, `components/medal-editor.tsx`
+- Modify: `lib/actions/career.ts` (medal actions move or delegate to `lib/actions/medals.ts`), `app/(site)/dashboard/career/page.tsx` (or a new `dashboard/medals` page), `app/(site)/profile/[id]/page.tsx`, `components/members-table.tsx`, `lib/console-access.ts` + `lib/dashboard.ts` (medals path for command staff), `lib/actions/org.ts` (unit move keeps medals), `lib/audit-labels.ts`, `scripts/import-sqlite.mjs` if it writes medals
+- Test: `tests/medals.test.ts`
+
+**Interfaces:**
+- Migration: `medals` gains `unit_id int NULL REFERENCES org_units(id) ON DELETE RESTRICT` (null = general), `ribbon_media_id` and `image_media_id` (`REFERENCES media(id) ON DELETE SET NULL`), `precedence int NOT NULL DEFAULT 100`, `retired_at timestamptz NULL`, `citation_required bool NOT NULL DEFAULT false`; `member_medals` gains `citation text` (keep `note` readable as before, migrate it into `citation`). A unit with medals can't be deleted until they are moved or retired and unawarded; say so in the delete message.
+- Pure `lib/medals/rules.ts`: `canManageMedal(snapshot, actor, medal)`, `canAward(snapshot, actor, medal, recipient)`, `wearOrder(awards, snapshot): Award[]` (general first by precedence then name; then unit medals from the member's top unit down, each by precedence), all reusing Task 3's `OrgSnapshot`/`beneath`.
+
+- [ ] **Step 1: Failing tests:** a nation commander can create and award their nation's medal to a member of a division beneath; can't award it to a member of a sibling nation; can't edit the faction's medal; a faction commander can edit the nation's medal; a `career.manage` holder scoped to one branch can't edit another branch's medal; general medals need `career.manage`; retired medals can't be awarded; `wearOrder` puts general before unit medals and the faction's before the nation's.
+- [ ] **Step 2–4:** fail, implement, pass.
+- [ ] **Step 5:** Migration; run it.
+- [ ] **Step 6:** Medals page: tabs General / each unit the actor can manage; create and edit with name, description, precedence, colour fallback, ribbon and medal image uploads (`ImageDrop`, one image each, preview on a ribbon rack at true scale), retire; award dialog with member search limited to `canAward`, citation; revoke with reason. Server actions re-check every rule.
+- [ ] **Step 7:** Profile: ribbon rack under the name (ribbons at ribbon proportions, wrapping rows of 3–4 like real racks, tooltip with name and date) and a medal case section with large images, citation, awarded by, date; members table shows the top three ribbons.
+- [ ] **Step 8: Verify:** tests, typecheck, build; a throwaway script exercises create/award/revoke rules against the DB and cleans up; checkpoint.
+
+### Task 6d: Profile page, titles, rank insignia and dog tags (spec §13)
+
+After Task 6c (both edit the profile page).
+
+**Files:**
+- Create: `db/migrations/011_profiles.sql`, `lib/titles/rules.ts` (pure), `lib/titles/sync.ts`, `lib/actions/titles.ts`, `lib/dogtags.ts` (pure: style resolution and stamped lines), `components/dog-tags.tsx` (SVG, one component per style), `components/profile-header.tsx`, `components/profile-tabs.tsx`, `app/(site)/dashboard/titles/page.tsx`
+- Modify: `app/(site)/profile/[id]/page.tsx` (rebuilt), `app/(site)/account/...` (bio, banner, blood group, chosen title), rank ladder editor (`app/(site)/factions/[id]` and `lib/actions/ranks.ts`: insignia upload), faction/unit editor (tag style), `lib/console-access.ts` + `lib/dashboard.ts` (Titles under Community), `lib/audit-labels.ts`
+- Test: `tests/titles.test.ts`, `tests/dogtags.test.ts`
+
+**Interfaces:**
+- Migration: `users` gains `bio text`, `banner_media_id`, `blood_group text CHECK (in A, B, AB, O with +/-, or null)`, `title_id`; `faction_ranks` gains `insignia_media_id`; `org_units` gains `tag_style text CHECK (us, de, uk, su, jp, fr, it)`; tables `titles(id, name, description, color, kind 'granted'|'earned', rule jsonb, created_by, created_at, retired_at)` and `member_titles(user_id, title_id, granted_by null for earned, granted_at, pk(user_id, title_id))`.
+- Pure `lib/titles/rules.ts`: `type TitleRule = { kind: "days_served"; days: number } | { kind: "medal_count"; count: number } | { kind: "holds_medal"; medalId: number } | { kind: "game_level"; gameId: number; level: number } | { kind: "game_stat"; gameId: number; stat: string; value: number }`; `parseRule(json)`; `meets(rule, facts): boolean` where `facts = { joinedAt, medalIds: number[], games: Record<number, { level: number; stats: Record<string, number> }> }`; `describe(rule): string` ("Served 365 days").
+- Pure `lib/dogtags.ts`: `tagStyle(unitChain: { tag_style: string | null }[], factionFallback): Style`; `stampLines(style, member): string[]` per style's real layout, uppercase, max width per line, never includes religion.
+
+- [ ] **Step 1: Failing tests:** each rule kind meets/doesn't meet at the boundary; bad rule JSON rejected; earned titles never revoked by `sync` once granted; `tagStyle` picks the nearest unit's style up the chain and falls back; `stampLines` gives US five lines (name; number + tetanus + blood; …) and German two identical halves; no line exceeds the style's width; religion never appears.
+- [ ] **Step 2–4:** fail, implement, pass.
+- [ ] **Step 5:** Migration; run it.
+- [ ] **Step 6:** Profile page per spec §13 (banner, name, title, rank + insignia, unit, dog tags, counts placeholder for 6e, tabs Service record / About / Disciplinary; Posts tab arrives in 6e). Staff actions menu. Responsive at 375 px.
+- [ ] **Step 7:** Titles dashboard page (create granted or earned titles with a rule builder, grant/revoke, retire); account settings for bio, banner, blood group and chosen title; insignia upload in the ladder editor; tag style in the unit editor; `sync` called after medal awards and game profile saves and on profile view.
+- [ ] **Step 8: Verify:** tests, typecheck, build; each tag style rendered in the browser (controller); checkpoint.
+
+### Task 6e: Followers, posts, feed and reports (spec §13)
+
+After Task 6d.
+
+**Files:**
+- Create: `db/migrations/012_social.sql`, `lib/social/rules.ts` (pure), `lib/social/queries.ts`, `lib/actions/social.ts`, `components/post-card.tsx`, `components/post-composer.tsx`, `components/comments.tsx`, `components/follow-button.tsx`, `app/(site)/feed/page.tsx`, `app/(site)/dashboard/reports/page.tsx`
+- Modify: profile page (Posts tab, counts, follower lists), `components/site-header.tsx` (Community menu gets Feed), community page, notifications, `lib/permissions.ts` + `scripts/permissions.mjs` (`posts.moderate`), console sections (Management → Reports), `lib/audit-labels.ts`
+- Test: `tests/social.test.ts`
+
+**Interfaces:**
+- Tables: `follows(follower_id, followee_id, created_at, pk, CHECK follower_id <> followee_id)`; `posts(id, author_id, body, created_at, edited_at, removed_at, removed_by, removed_reason)`; `post_media(post_id, media_id, position)`; `post_reactions(post_id, user_id, kind CHECK in salute|medal|flag|laugh, pk(post_id,user_id))`; `post_comments(id, post_id, author_id, body, created_at, removed_at, removed_by, removed_reason)`; `reports(id, target_kind post|comment, target_id, reporter_id, reason, created_at, status open|removed|dismissed, handled_by, handled_at)`; indexes for feed (`posts(author_id, created_at desc)`, `posts(created_at desc)`).
+- Pure rules: `canEdit(post, me, now)` (author within 15 min), `canSee(item, me)` (removed visible only to author and moderators), `rateOk(recentTimestamps, limit, windowMs, now)`, `validateBody(text, max)`, `batchReactionNotice(existing, newReaction)`.
+
+- [ ] **Step 1: Failing tests** for each rule: edit window boundary, removed visibility, rate limits (10 posts/h, 60 comments/h), body limits, no self-follow, one reaction per member (changing kind replaces).
+- [ ] **Step 2–4:** fail, implement, pass.
+- [ ] **Step 5:** Migration; run it.
+- [ ] **Step 6:** Follow/unfollow/remove follower; counts and lists; composer with up to 4 images; post card with reactions and comments; Feed page (Following / Everyone, cursor pagination, server-rendered first page); report dialog; Reports page with remove/dismiss; notifications (new follower, comment, reactions batched per post per hour).
+- [ ] **Step 7: Verify:** tests, typecheck, build; a throwaway DB script exercises follow, post, react, comment, report, remove and cleans up; checkpoint.
+
 ### Task 7: Public site: header, landing, games pages, restyle
 
 **Files:**
@@ -272,6 +332,78 @@
 
 ---
 
+### Task 8a: The whole war: catalogue, forces and scene modules (spec §11)
+
+Runs before Task 8 (Task 8's feature files use the forces model from here).
+
+**Files:**
+- Create: `lib/war/types.ts`, `lib/war/catalogue.ts`, `lib/war/forces.ts` (pure), `lib/war/scenes/` (one module per record; the five existing campaigns move here), `scripts/war-index.mjs` (writes `lib/war/scenes/index.generated.ts`, gitignored; run by `predev`, `prebuild`, `pretest`), `components/war-atlas.tsx`, `components/forces-panel.tsx`
+- Modify: `lib/campaigns.ts` (types move to `lib/war/types.ts`; data moves out), `components/theatre.ts` and `components/campaign-map.tsx` (forces instead of `Side 0|1`), `lib/battles.ts` (reviews keep their data; `Side` maps to forces), `app/(site)/battles/page.tsx`, `app/(site)/battles/[id]/page.tsx`, the landing shuffle (draws from the catalogue, loads scenes with `import()`), `.gitignore`, `package.json`
+- Test: `tests/war.test.ts`
+
+**Interfaces:**
+- `type Bloc = "allies" | "axis" | "resistance" | "civilians" | "neutral" | "other"`
+- `type ForceDef = { id: string; name: string; bloc: Bloc; nations: string[]; tone?: "violet" | "ochre" }` (tone only for bloc "other")
+- `type Kind = "tactical" | "operational" | "naval" | "air" | "command"`
+- `type Section = "prewar" | "war" | "contemporary"`
+- `type RecordMeta = { id: string; name: string; section: Section; headings: string[][]; parent?: string; kind: Kind; start: string; end: string; datesNote?: string; at: LonLat; region: { lon0; lon1; lat0; lat1 }; forces: ForceDef[]; enemies: [string, string][]; reviews?: string[]; wikipedia: string }` (`headings`: every place on the list page the entry appears, e.g. `[["war","European Theatre","Western Front"],["war","Air wars"]]`; dates ISO, year-month allowed)
+- `type Source = { title: string; author?: string; year?: number; page?: string; url?: string; kind: "published" | "official" | "archive" | "map" | "web" }`
+- `type Scene = { id: string; kind: Kind; forces: ForceDef[]; sources: Source[]; summary: string; outcome: string; aftermath: string; civilians?: string; phases: { date: string; title: string; text: string }[]; data: TacticalData | OperationalData | NavalData | AirData | CommandData }` (`TacticalData` is today's `Campaign` with `Side` replaced by force ids; the other four are defined in Tasks 8b/8c — in this task they are declared as `never` placeholders)
+- Pure `lib/war/forces.ts`: `fights(meta, a, b): boolean` (true only for a listed pair, either order), `toneOf(force): "allied" | "axis" | "resistance" | "civilian" | "neutral" | "violet" | "ochre"`, `legend(forces): { label: string; tone }[]`.
+- `loadScene(id): Promise<Scene | null>` via the generated index.
+
+- [ ] **Step 1: Failing tests** (`tests/war.test.ts`): every catalogue entry has a unique id that doesn't collide with a `lib/battles.ts` review id; start ≤ end; every `enemies` pair names two forces of that record and never a `civilians` force; `fights` is symmetric and false for co-belligerents (Poland 1939: Germany and USSR both fight Poland, not each other); `toneOf` gives allied/axis only to those blocs; every catalogue id from `war-list.md` is present (the test reads a fixture list of ids); every scene that exists validates: ≥ 2 sources with at least one `published` or `official`, forces match the catalogue's, every placed point lies in `region`.
+- [ ] **Step 2–4:** fail; write `catalogue.ts` for every entry in `.superpowers/sdd/2026-12-05-hcs-overhaul/war-list.md` (merging duplicates into one record with several `headings`; dates where the page gives none come from research, with `datesNote` naming the source); implement `forces.ts`; pass.
+- [ ] **Step 5:** Move the five campaigns into `lib/war/scenes/` as tactical scenes under the records Normandy (`battle-of-normandy`), Western Desert (`western-desert`, the El Alamein scene), Eastern Front (`eastern-front` keeps the Kursk scene until Task 8b gives it an operational scene; then Kursk moves to a tactical child scene `kursk-1943` listed under it), Siegfried Line (`siegfried-line`, the Ardennes scene) and Volcano and Ryukyu Islands (`volcano-ryukyu`, the Iwo Jima scene). Replace `Side 0|1` with force ids in the engine; behaviour of the five is unchanged (same units, same fights), checked by eye in the browser.
+- [ ] **Step 6:** `/battles`: world overview map (d3-geo, Natural Earth outline already used by the atlas) with one marker per record, a year slider 1931–1950 that filters markers and the list, then sections Pre-war / theatres and fronts / Contemporary wars in list-page order. Records without a scene yet show "Animation coming" and their dates, forces and sources from the catalogue. `/battles/[id]`: record or review; record pages load the scene with `loadScene` and render the existing map for tactical scenes, the forces panel, phases, outcome, aftermath, civilians note and sources.
+- [ ] **Step 7:** Landing shuffle draws from catalogue records that have a scene (via the generated index), so it grows as batches land.
+- [ ] **Step 8: Verify:** `npm test`, typecheck, build; the five scenes play as before; `/battles` lists every record; a first-load JS check (`next build` output) shows `/battles` and `/` don't grow when a scene file is added.
+- [ ] **Step 9: Checkpoint.**
+
+### Task 8b: Operational and command scenes
+
+**Files:** Create `components/scene-operational.ts`, `components/scene-command.ts`, `lib/war/scenes/eastern-front.ts` (operational, the pilot), `lib/war/scenes/shaef.ts` (command, the pilot). Modify the map component to pick the renderer by `kind`.
+
+**Interfaces:**
+- `OperationalData = { bbox; land; rivers; labels; cities: { name; at; capital?: boolean }[]; phases: { date: string; front: Record<string, LonLat[][]>; moves: { force: string; formation: string; path: LonLat[] }[]; battles: { name: string; at: LonLat; ref?: string }[] }[]; hqs: { force; name; at; from; to; source }[]; bases: { force; kind: "airfield" | "port" | "depot"; name; at; source }[]; partisans?: { force; region: LonLat[]; actions: { date; at; kind: "rail" | "road" | "ambush"; source }[] }[]; civilians?: { kind: "refugees" | "evacuation" | "siege" | "bombed"; name; at: LonLat | LonLat[]; date; text; source }[] }` — `front` holds, per force id, the area it controls at that date.
+- `CommandData = { bbox; land; labels; areas: { date: string; area: LonLat[][] }[]; hqs: { name; at; from; to; source }[]; subordinate: string[] }` (`subordinate`: record ids).
+- Animation: operational scenes step through phases on a timeline (play, pause, scrub, reduced-motion = stepped), morphing controlled areas, drawing formation moves as arrows that grow, pulsing battle markers that link to their record or review, HQ flags moving on their dates, partisan sabotage markers and civilian markers (never attacked). Command scenes animate the area and the HQ moves over time.
+
+- [ ] **Step 1:** Failing tests: phases sorted by date; every move/front force id exists; HQ intervals don't overlap per HQ name; civilians never appear in any `enemies` pair; all points in `bbox`; at least two sources per scene.
+- [ ] **Step 2–4:** implement types and validators; pass.
+- [ ] **Step 5:** Renderers (canvas or SVG, same approach and performance budget as `theatre.ts`; 60 fps target at 1440 px, pause offscreen and on hidden tab).
+- [ ] **Step 6:** Pilot data, researched and sourced: Eastern Front 1941–45 (phases at least: 22 Jun 1941, Dec 1941, Jun 1942, Feb 1943, Jul 1943, Jun 1944, Jan 1945, May 1945; army-group HQs both sides; Soviet partisans in Belarus; sieges of Leningrad and Sevastopol as civilian/siege markers; Kursk and Stalingrad battle markers link to the `kursk-1943` scene and the `stalingrad` review). SHAEF: Norfolk House/Bushy Park, Southwick, Granville, Versailles, Reims, with dates.
+- [ ] **Step 7: Verify** in the browser at 1440/375; checkpoint.
+
+### Task 8c: Naval and air scenes
+
+**Files:** Create `components/scene-naval.ts`, `components/scene-air.ts`, `lib/war/scenes/battle-of-the-atlantic.ts` (naval pilot), `lib/war/scenes/battle-of-britain.ts` (air pilot).
+
+**Interfaces:**
+- `NavalData = { bbox; land; labels; ports: { force; name; at; source }[]; airCover: { force; from: string; to: string; area: LonLat[][] }[]; convoys: { name; force; route: LonLat[]; date: string; escorts: string[]; ships: number; lost: number; source }[]; groups: { force; name; kind: "uboats" | "raider" | "carrier" | "battle"; path: LonLat[]; date: string; source }[]; sinkings: { date; at; name; force; source }[]; phases: { date; title }[] }`
+- `AirData = { bbox; land; labels; bases: { force; name; at; kind: "fighter" | "bomber" | "radar" | "flak"; source }[]; raids: { date; force; from: string; target: string; aircraft: number; lost: number; route: LonLat[]; source }[]; targets: { name; at; kind: "city" | "industry" | "airfield" | "port"; civilians?: string; source }[]; phases: { date; title }[] }`
+- Same timeline controls and performance rules as 8b. Air raids on cities show the stream and the date; damage and casualties are sourced text, no explosion spectacle (spec §11).
+
+- [ ] **Step 1–4:** failing validators, implement, pass (same rules as 8b plus convoy `lost ≤ ships`).
+- [ ] **Step 5:** Renderers.
+- [ ] **Step 6:** Pilot data: Battle of the Atlantic (phases 1939–45: happy times, mid-Atlantic gap, May 1943; main convoys with sourced losses, e.g. HX 229/SC 122, ONS 5); Battle of Britain (Chain Home stations, 11 Group sector airfields, Luftflotten 2/3/5 bases, phases 10 Jul / 13 Aug / 24 Aug / 7 Sep / 15 Sep / 31 Oct 1940; the Blitz on London stated with civilian figures as text).
+- [ ] **Step 7: Verify;** checkpoint.
+
+### Tasks 8d–8m: Records by theatre (parallel batches)
+
+After 8a, 8b and 8c. Each batch writes only its own files in `lib/war/scenes/` (plus `tests/fixtures` if needed) and never edits shared modules; a needed engine change is reported, not made. Each scene picks its kind (tactical where a battlefield-scale scene fits; operational for long or wide entries; naval/air/command where the entry is one), meets spec §11 (forces incl. resistance and civilians where they took part, ≥ 2 sources incl. one published/official, dated positions, civilians never attacked), and passes `tests/war.test.ts`. Each batch ends with `npm test`, typecheck, build, and a short report listing every scene with kind, sources and anything left uncertain.
+
+- **8d Pre-war Asia:** Manchuria 1931, January 28 incident, Great Wall 1933, Inner Mongolia 1933, Suiyuan 1936, Soviet–Japanese Border War 1939 (Khalkhin Gol), Second Sino-Japanese War 1937–45 (operational).
+- **8e Pre-war Europe and Africa:** July Putsch, Sudeten German uprising, Second Italo-Abyssinian War, Spanish Civil War (operational), S-Plan, Carpatho-Ukraine, Slovak–Hungarian War, Albania 1939.
+- **8f Poland and the Nordic front:** Fall Weiss, Soviet invasion of Poland, Weserübung, Winter War, Continuation War, Lapland War, Liberation of Finnmark.
+- **8g Western Front:** Phoney War, Battle of France, Northern France, Southern France/Dragoon, Central Europe, Western Front 1944–45 (operational parent); Normandy, Siegfried Line already exist (add features via Task 8).
+- **8h Mediterranean I:** AFHQ (command), Gibraltar, Adriatic, Palestine, East Africa, North Africa (operational parent), French North Africa (Torch), Tunisia, Malta, Bahrain.
+- **8i Mediterranean II:** Greco-Italian War, Invasion of Yugoslavia, Battle of Greece, Crete, World War II in Yugoslavia (operational, Partisans and Chetniks as forces), Iraq, Syria–Lebanon, Iran, Sicily, Italy (operational) with Italian Civil War, Corsica, Dodecanese, Alpes-Maritimes.
+- **8j Pacific-Asian:** Pacific War (operational parent), ABDA, Pacific Ocean Areas, South West Pacific Area, China Burma India (commands), Pacific Theater of Operations, South-East Asian Theatre, Burma Campaign (operational), Japan (parent), Soviet–Japanese War, Soviet Manchurian Campaign; Volcano and Ryukyu already exists.
+- **8k Other theatres and naval:** Americas, Australia, Arctic and Antarctica, West Africa (Dakar), Madagascar, Arctic Convoys (with Rösselsprung), Battle of the Mediterranean, Battle of the Indian Ocean.
+- **8l Air:** Strategic bombing (air, Europe and Japan phases), Atomic bombings of Hiroshima and Nagasaki (air, per spec §11's rule).
+- **8m Contemporary wars:** Chinese Civil War (operational), Franco-Thai War, Ecuadorian–Peruvian War, Northern Campaign (IRA), Afghan tribal revolts 1944–47, Greek Civil War.
+
 ### Task 8: Historical map features
 
 **Files:**
@@ -281,8 +413,8 @@
 
 **Interfaces:**
 - Produces:
-  - `type FeatureKind = "army_hq" | "corps_hq" | "division_hq" | "command_post" | "airfield" | "port" | "supply_dump" | "camp" | "field_hospital" | "town" | "strongpoint" | "landmark"`
-  - `type MapFeature = { id: string; kind: FeatureKind; side: Side | null; name: string; unit?: string; at: LonLat; from?: string; to?: string; footprints?: LonLat[][]; source: string }` (`from`/`to` are ISO dates, inclusive; absent = whole campaign)
+  - `MapFeature`, `FeatureKind`, `Building` and `BuildingKind` from `lib/war/types.ts` (defined in Task 8a; spec §6 "Installations in detail"). `force` is a force id or null.
+  - Each installation (airfield, port, naval base, army base, camp, depot, rail yard, radar, flak site, hospital, POW camp) carries `buildings` with outlines from period sources, or `schematic: true` with a generated layout for its kind; tactical maps draw buildings, wider maps draw a symbol that opens an inset.
   - `featuresFor(id: CampaignId): MapFeature[]`
   - `activeAt(features: MapFeature[], isoDate: string): MapFeature[]`
   - `campaignDate(c: Campaign, minutes = 0): string` (ISO date of the campaign clock)
@@ -291,7 +423,7 @@
   - every feature has a `source` of at least 10 characters;
   - every `at` lies inside the campaign `bbox`;
   - `from <= to` where both exist; features sharing a `unit` and `kind` never overlap in dates;
-  - each campaign has at least one HQ-kind feature (`army_hq`, `corps_hq`, `division_hq`, `command_post`) for side 0 and for side 1, at least one `supply_dump` per side that has `supply`, and at least three `town` features;
+  - each campaign's main airfields carry runways and hangars and its depots carry their buildings (outline or schematic); each campaign has at least one HQ-kind feature (`army_hq`, `corps_hq`, `division_hq`, `command_post`) for each of the scene's two sides, at least one `depot` per side that has `supply`, and at least three `town` features;
   - `activeAt` returns, for a unit that moved, only the entry covering the date.
 - [ ] **Step 2:** `npm test` → fails.
 - [ ] **Step 3: Research and data, one campaign file at a time.** For each campaign, cover the spec §6 minimum inside its `bbox`: army and corps HQs of both sides on the map, division HQs of the divisions in `armour`/`infantry`, main airfields, ports or anchorages, supply dumps, and the strongpoints and landmarks the battle turned on. Use the campaign's date span for `from`/`to`. Building `footprints` only from period maps or aerial photos named in `source`; otherwise none. Starting points to verify, not to copy blindly:
@@ -301,7 +433,7 @@
   - Ardennes: VIII Corps HQ at Bastogne (Heintz barracks), 101st Airborne CP, 5. Panzerarmee and 6. Panzerarmee HQs, Baugnez crossroads, Saint-Vith, the Stavelot fuel dumps.
   - Iwo Jima: Kuribayashi's command cave (north), Mount Suribachi, airfields No. 1–3, V Amphibious Corps CP, the beach dumps.
 - [ ] **Step 4:** `npm test` → passes for all five campaigns.
-- [ ] **Step 5:** Rename `hq` to `factionPins` in `lib/campaigns.ts`, `app/(site)/page.tsx` and every reader (`grep -rn "\.hq\b"`); supply `depot` becomes `depotFeature: string` referencing a `supply_dump` id, resolved by the engine through `featuresFor`.
+- [ ] **Step 5:** Rename `hq` to `factionPins` in `lib/campaigns.ts`, `app/(site)/page.tsx` and every reader (`grep -rn "\.hq\b"`); supply `depot` becomes `depotFeature: string` referencing a `depot` id, resolved by the engine through `featuresFor`.
 - [ ] **Step 6:** `campaign-map.tsx` draws a features layer under units: small symbols per kind (flag for HQs, roundel for airfields, anchor for ports, crate stack for dumps, tent for camps, cross for hospitals), side-coloured, town footprints as filled polygons; hover/focus tooltip shows name, unit, dates and source. Labels follow the existing declutter so nothing overlaps. Landing uses `activeAt(features, campaignDate(c, minutes))`.
 - [ ] **Step 7:** Review maps for normandy, el-alamein, kursk, ardennes and iwo-jima draw the HQ-kind features active at each phase's date.
 - [ ] **Step 8: Verify in the browser:** each campaign at 1440 px: no overlapping labels, trucks leave the real dumps, tooltips show sources; Normandy review phase 3 shows the HQ positions for that date.

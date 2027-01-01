@@ -7,10 +7,14 @@
     "node": ">=20.9.0"
   },
   "scripts": {
+    "predev": "node scripts/war-index.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/war-index.mjs",
     "build": "next build",
     "start": "next start",
+    "pretypecheck": "node scripts/war-index.mjs",
     "typecheck": "tsc --noEmit",
+    "pretest": "node scripts/war-index.mjs",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "db:migrate": "node scripts/migrate.mjs",
     "db:import": "node scripts/import-sqlite.mjs",

@@ -16,5 +16,6 @@ export const ALL_PERMISSIONS = [
   "releases.publish",
   "tasks.manage",
   "apikeys.manage",
-  "profiles.manage"
+  "profiles.manage",
+  "posts.moderate"
 ];

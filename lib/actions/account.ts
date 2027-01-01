@@ -2,12 +2,16 @@
 
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { actor, getCurrentUser, secureCookies } from "@/lib/auth";
+import { outranks } from "@/lib/access";
+import { actor, can, getCurrentUser, secureCookies } from "@/lib/auth";
 import { fail, run, type ActionState } from "@/lib/action";
 import { one, query } from "@/lib/db";
+import { isBloodGroup } from "@/lib/dogtags";
 import { audit } from "@/lib/events";
+import { deleteUnusedFromDb, publicPicture } from "@/lib/media/art";
+import { PERMISSIONS } from "@/lib/permissions";
 import { refreshAll } from "@/lib/refresh";
-import { id, text } from "@/lib/validate";
+import { formObject, id, optionalId, text } from "@/lib/validate";
 
 /** Works signed out too (stored in a cookie); signed-in members keep it on their profile. */
 export async function setTheme(fd: FormData) {
@@ -27,6 +31,78 @@ export async function updateDisplayName(_prev: ActionState, fd: FormData) {
     await audit(me.id, "account.rename", "user", me.id, { name });
     refreshAll();
     return "Display name updated.";
+  });
+}
+
+const ProfileInput = z.object({
+  bio: z
+    .string()
+    .default("")
+    .transform((v) => v.replace(/\r\n?/g, "\n").trim())
+    .refine((v) => v.length <= 500, "Your bio can be up to 500 characters.")
+    .transform((v) => (v === "" ? null : v)),
+  banner: optionalId.default(null),
+  bloodGroup: z
+    .string()
+    .default("")
+    .refine((v) => v === "" || isBloodGroup(v), "Pick a blood group from the list.")
+    .transform((v) => (v === "" ? null : v)),
+  titleId: optionalId.default(null)
+});
+
+/** Bio, banner, blood group (for the dog tags) and the title shown under the member's name. */
+export async function updateProfile(_prev: ActionState, fd: FormData) {
+  return run(async () => {
+    const me = await actor();
+    const input = ProfileInput.parse(formObject(fd));
+    const cur = await one<{ banner_media_id: number | null }>("SELECT banner_media_id FROM users WHERE id = $1", [me.id]);
+    if (!cur) fail("Your account no longer exists.");
+    const banner = await publicPicture(me.id, input.banner, cur.banner_media_id, "banner", { ownOnly: true });
+    if (input.titleId !== null) {
+      const held = await one("SELECT 1 FROM member_titles WHERE user_id = $1 AND title_id = $2", [me.id, input.titleId]);
+      if (!held) fail("You can only show a title you hold.");
+    }
+    await query("UPDATE users SET bio = $1, banner_media_id = $2, blood_group = $3, title_id = $4 WHERE id = $5", [
+      input.bio,
+      banner,
+      input.bloodGroup,
+      input.titleId,
+      me.id
+    ]);
+    await audit(me.id, "account.profile", "user", me.id, {
+      bio: input.bio ? `${input.bio.length} characters` : "none",
+      banner: banner ? "set" : "none",
+      bloodGroup: input.bloodGroup ?? "none",
+      title: input.titleId ?? "none"
+    });
+    refreshAll();
+    return "Profile saved.";
+  });
+}
+
+/**
+ * Staff take down a member's profile banner (users.manage or career.manage, ranked above the
+ * member). The picture is deleted too unless something else still uses it, so it stops being
+ * served (whoever first uploaded those bytes).
+ */
+export async function clearBanner(_prev: ActionState, fd: FormData) {
+  return run(async () => {
+    const me = await actor();
+    if (!can(me, PERMISSIONS.USERS_MANAGE) && !can(me, PERMISSIONS.CAREER_MANAGE)) fail("You don't have permission to do that.");
+    const userId = id.parse(fd.get("userId"));
+    if (!(await outranks(me, userId))) {
+      fail(userId === me.id ? "Change your own banner in your account settings." : "You can only do this for members ranked below you.");
+    }
+    const cur = await one<{ banner_media_id: number | null }>("SELECT banner_media_id FROM users WHERE id = $1", [userId]);
+    if (!cur) fail("That member no longer exists.");
+    if (cur.banner_media_id === null) fail("This member has no banner.");
+    await query("UPDATE users SET banner_media_id = NULL WHERE id = $1", [userId]);
+    // The id comes from the users row, so not owner-scoped: a shared picture (identical bytes,
+    // first uploaded by someone else) goes too, unless it is still used elsewhere.
+    const deleted = (await deleteUnusedFromDb([cur.banner_media_id], "moderation").catch(() => 0)) > 0;
+    await audit(me.id, "member.banner.clear", "user", userId, { media: cur.banner_media_id, deleted });
+    refreshAll();
+    return "Banner cleared.";
   });
 }
 

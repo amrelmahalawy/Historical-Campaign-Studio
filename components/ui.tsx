@@ -216,3 +216,15 @@ export function formatDate(value: string | Date | null | undefined, withTime = f
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {})
   });
 }
+
+/** "today", "yesterday", "3 days ago", "2 weeks ago", "5 months ago": how long ago something shipped, in whole days. */
+export function timeAgo(value: Date, now: Date = new Date()) {
+  const day = 86_400_000;
+  const startOf = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const days = Math.max(0, Math.round((startOf(now) - startOf(value)) / day));
+  const rtf = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
+  if (days < 7) return rtf.format(-days, "day");
+  if (days < 30) return rtf.format(-Math.floor(days / 7), "week");
+  if (days < 365) return rtf.format(-Math.floor(days / 30), "month");
+  return rtf.format(-Math.floor(days / 365), "year");
+}

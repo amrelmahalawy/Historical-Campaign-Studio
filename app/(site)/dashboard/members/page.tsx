@@ -6,6 +6,8 @@ import { canAssignRole } from "@/lib/access";
 import { can } from "@/lib/auth";
 import { staffPage } from "@/lib/dashboard";
 import { query } from "@/lib/db";
+import { topRibbons } from "@/lib/medals/queries";
+import { loadOrgSnapshot } from "@/lib/tasks/org";
 import { PERMISSIONS, parsePermissions } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Members" };
@@ -41,11 +43,11 @@ export default async function MembersAdmin({ searchParams }: PageProps<"/dashboa
                   OR ($2 = 'role' AND EXISTS (SELECT 1 FROM user_roles x WHERE x.user_id = u.id AND x.role_id = $3::int)))`;
   const like = q.replace(/[%_\\]/g, (c) => `\\${c}`);
   const [rows, [{ total, everyone }]] = await Promise.all([
-    query<MemberRow>(
+    query<Omit<MemberRow, "ribbons">>(
       `SELECT u.id, u.display_name, u.avatar_url, u.is_owner, u.created_at,
               (SELECT MAX(s.last_seen_at) FROM auth_sessions s WHERE s.user_id = u.id) AS last_seen,
               (SELECT COUNT(*)::int FROM member_warnings w WHERE w.user_id = u.id) AS warnings,
-              (SELECT COUNT(*)::int FROM member_medals m WHERE m.user_id = u.id) AS medals,
+              (SELECT COUNT(*)::int FROM member_medals m WHERE m.user_id = u.id AND m.revoked_at IS NULL) AS medals,
               (SELECT json_agg(json_build_object('name', r.name, 'color', r.color) ORDER BY r.position DESC)
                FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id) AS roles
        FROM users u WHERE ${where}
@@ -57,8 +59,9 @@ export default async function MembersAdmin({ searchParams }: PageProps<"/dashboa
       [like, roleId ? "role" : role, roleId]
     )
   ]);
+  const ribbons = await topRibbons(rows.map((r) => r.id), await loadOrgSnapshot(), 3);
   // Dates cross to the client table as strings.
-  const plain = rows.map((r) => ({ ...r, created_at: new Date(r.created_at).toISOString(), last_seen: r.last_seen ? new Date(r.last_seen).toISOString() : null }));
+  const plain: MemberRow[] = rows.map((r) => ({ ...r, ribbons: ribbons.get(r.id) ?? [], created_at: new Date(r.created_at).toISOString(), last_seen: r.last_seen ? new Date(r.last_seen).toISOString() : null }));
   const assignable = roles
     .filter((r) => canAssignRole(me, { position: r.position, is_system: r.is_system, permissions: parsePermissions(JSON.stringify(r.permissions)) }))
     .map((r) => ({ id: r.id, name: r.name }));

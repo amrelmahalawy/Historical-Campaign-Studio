@@ -9,8 +9,13 @@ import { geoGraticule, geoMercator, geoNaturalEarth1, geoPath, type GeoProjectio
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import type { Feature, FeatureCollection, Geometry, MultiPoint } from "geojson";
-import { BATTLES, THEATRES, type Battle, type Theatre } from "./battles";
-import { campaignById, type LonLat } from "./campaigns";
+import type { Battle } from "./battles";
+import type { LonLat } from "./campaigns";
+import { activeAt } from "./war/features";
+import type { Tone } from "./war/forces";
+import { isHq } from "./war/layout";
+import type { MapProjection } from "./war/map-items";
+import type { FeatureKind, MapFeature } from "./war/types";
 
 const cache = new Map<string, Topology>();
 function topology(file: string) {
@@ -33,54 +38,6 @@ const round = (d: string | null) => (d ?? "").replace(/(\d+\.\d)\d+/g, "$1");
 
 export const WORLD = { w: 1000, h: 520 };
 
-export type AtlasPin = {
-  id: string;
-  name: string;
-  dates: string;
-  year: number;
-  theatre: Theatre;
-  result: Battle["result"];
-  verdict: string;
-  x: number;
-  y: number;
-};
-
-export type View = { x: number; y: number; w: number; h: number };
-
-export function worldAtlas() {
-  const projection = geoNaturalEarth1().fitExtent(
-    [
-      [6, 6],
-      [WORLD.w - 6, WORLD.h - 6]
-    ],
-    { type: "Sphere" }
-  );
-  const p = geoPath(projection);
-  const countries = shapes("countries-110m.json", "countries").features.map((f) => round(p(f)));
-  const sphere = round(p({ type: "Sphere" }));
-  const graticule = round(p(geoGraticule().step([20, 20])()));
-  const pins: AtlasPin[] = BATTLES.map((b) => {
-    const [x, y] = projection(b.at)!;
-    return { id: b.id, name: b.name, dates: b.dates, year: b.year, theatre: b.theatre, result: b.result, verdict: b.verdict, x, y };
-  });
-  // A view per theatre that frames its battles with room to spare, in the map's aspect ratio.
-  const aspect = WORLD.w / WORLD.h;
-  const views: Record<string, View> = { World: { x: 0, y: 0, ...WORLD } };
-  for (const t of THEATRES) {
-    const ps = pins.filter((q) => q.theatre === t);
-    const x0 = Math.min(...ps.map((q) => q.x));
-    const x1 = Math.max(...ps.map((q) => q.x));
-    const y0 = Math.min(...ps.map((q) => q.y));
-    const y1 = Math.max(...ps.map((q) => q.y));
-    let w = Math.max(x1 - x0 + 90, 70);
-    let h = Math.max(y1 - y0 + 60, 50);
-    if (w / h > aspect) h = w / aspect;
-    else w = h * aspect;
-    views[t] = { x: (x0 + x1) / 2 - w / 2, y: (y0 + y1) / 2 - h / 2, w, h };
-  }
-  return { countries, sphere, graticule, pins, views };
-}
-
 /* --------------------------------------------------------- battle region */
 
 export const REGION = { w: 1000, h: 640 };
@@ -93,8 +50,16 @@ export type RegionMap = {
   ticks: { x: { at: number; label: string }[]; y: { at: number; label: string }[] };
   places: { name: string; x: number; y: number; key: boolean }[];
   special: { name: string; x: number; y: number }[];
-  phases: { moves: { side: 0 | 1; d: string; label?: string; lx: number; ly: number; angle: number }[] }[];
+  phases: { moves: { side: 0 | 1; d: string; label?: string; lx: number; ly: number; angle: number }[]; hqs: ReviewHq[] }[];
+  /** The map's Mercator, for the features layer to place and draw on it in the browser. */
+  projection: MapProjection;
 };
+
+/** A historical HQ on a review's map for one phase, at (x, y) in map units; the features layer draws it and places its label. */
+export type ReviewHq = { id: string; name: string; label: string; kind: FeatureKind; x: number; y: number; tone: Tone | null };
+
+/** A feature with its force's tone, as the review map needs it. */
+export type ToneFeature = { f: MapFeature; tone: Tone | null };
 
 function step(span: number) {
   for (const s of [10, 5, 2, 1, 0.5, 0.25, 0.1, 0.05, 0.02, 0.01]) if (span / s >= 3) return s;
@@ -109,7 +74,11 @@ function degLabel(v: number, axis: "lat" | "lon") {
   return m ? `${d}°${String(m).padStart(2, "0")}′${h}` : `${d}°${h}`;
 }
 
-export function regionMap(b: Battle): RegionMap {
+/**
+ * `ownLand`: the coastline of the review's campaign scene, if it has one (lib/war/load.ts).
+ * `features`: that scene's historical features; each phase with an ISO date (`on`) shows the HQs in place that day.
+ */
+export function regionMap(b: Battle, ownLand?: LonLat[][], features: ToneFeature[] = []): RegionMap {
   const { lon0, lon1, lat0, lat1 } = b.region;
   const corners: MultiPoint = {
     type: "MultiPoint",
@@ -136,11 +105,10 @@ export function regionMap(b: Battle): RegionMap {
   const span = Math.max(lon1 - lon0, lat1 - lat0);
 
   // Fine outlines for small areas; a campaign's own coastline where it has one.
-  const own = b.campaign ? campaignById(b.campaign) : null;
   let land: string[];
-  if (own?.land.length && span < 0.5) {
+  if (ownLand?.length && span < 0.5) {
     // d3-geo wants exterior rings clockwise (north up), or it fills the rest of the globe instead.
-    land = own.land.map((ring) => {
+    land = ownLand.map((ring) => {
       let area = 0;
       for (let i = 0; i < ring.length; i++) {
         const [x1, y1] = ring[i];
@@ -208,7 +176,21 @@ export function regionMap(b: Battle): RegionMap {
       const [x, y] = pt(q.at!);
       return { name: q.name, x, y };
     });
+  const hqs = features.filter((t) => isHq(t.f));
+  const rank = ["army_hq", "corps_hq", "division_hq", "command_post"];
+  const phaseHqs = (on?: string): ReviewHq[] => {
+    if (!on) return [];
+    return activeAt(
+      hqs.map((t) => ({ ...t, from: t.f.from, to: t.f.to })),
+      on
+    )
+      .map((t) => ({ t, at: pt(t.f.at) }))
+      .filter(({ at: [x, y] }) => x > 8 && x < REGION.w - 8 && y > 8 && y < REGION.h - 8)
+      .sort((a, z) => rank.indexOf(a.t.f.kind) - rank.indexOf(z.t.f.kind))
+      .map(({ t, at: [x, y] }) => ({ id: t.f.id, name: t.f.name, label: t.f.label ?? t.f.name, kind: t.f.kind, x, y, tone: t.tone }));
+  };
   const phases = b.phases.map((ph) => ({
+    hqs: phaseHqs(ph.on),
     moves: ph.moves.map((m) => {
       const pts = m.path.map(pt);
       const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
@@ -220,5 +202,67 @@ export function regionMap(b: Battle): RegionMap {
       return { side: m.side, d, label: m.label, lx: (ax + bx) / 2, ly: (ay + by) / 2, angle };
     })
   }));
-  return { land, graticule, frame: `M0,0H${REGION.w}V${REGION.h}H0Z`, lines: { lon, lat }, ticks, places, special, phases };
+  const [k, [x, y]] = [projection.scale(), projection.translate()];
+  return {
+    land,
+    graticule,
+    frame: `M0,0H${REGION.w}V${REGION.h}H0Z`,
+    lines: { lon, lat },
+    ticks,
+    places,
+    special,
+    phases,
+    projection: { kind: "mercator", k, x, y, mid: [(lon0 + lon1) / 2, (lat0 + lat1) / 2] }
+  };
+}
+
+/* ------------------------------------------------------- the whole war */
+
+export type WarMark = { id: string; x: number; y: number };
+
+/** The /battles world map's projection: the whole globe, fitted to WORLD. */
+function worldProjection() {
+  return geoNaturalEarth1().fitExtent(
+    [
+      [6, 6],
+      [WORLD.w - 6, WORLD.h - 6]
+    ],
+    { type: "Sphere" }
+  );
+}
+
+/** Where each catalogue record sits on the /battles world map. */
+export function warMarks(records: readonly { id: string; at: LonLat }[]): WarMark[] {
+  const projection = worldProjection();
+  return records.map((r) => {
+    const [x, y] = projection(r.at)!;
+    return { id: r.id, x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+  });
+}
+
+/** Element ids in the world map's static SVG (/war-land.svg), drawn by the page with <use>. */
+export const WAR_LAND = { href: "/war-land.svg", sphere: "sphere", graticule: "graticule", land: "land" } as const;
+
+/**
+ * The /battles world map's static layers as one SVG document: the globe, a
+ * graticule and the land (land only: borders moved too much between 1931 and
+ * 1950 to draw today's). Served once and cached (app/war-land.svg/route.ts),
+ * so the page itself carries only the marks. The paths set no fill or
+ * stroke: they take the page's colours from the <use> elements that draw them.
+ */
+export function warLandSvg(): string {
+  const p = geoPath(worldProjection());
+  // Whole pixels are plenty at this size, and keep the file light.
+  const whole = (d: string | null) =>
+    (d ?? "").replace(/-?\d+\.\d+/g, (n) => String(Math.round(Number(n)))).replace(/(L-?\d+,-?\d+)\1+/g, "$1");
+  const land = shapes("land-110m.json", "land").features.map((f) => whole(p(f))).join("");
+  const sphere = whole(p({ type: "Sphere" }));
+  const graticule = whole(p(geoGraticule().step([20, 20])()));
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WORLD.w} ${WORLD.h}">` +
+    `<path id="${WAR_LAND.sphere}" d="${sphere}"/>` +
+    `<path id="${WAR_LAND.graticule}" d="${graticule}"/>` +
+    `<path id="${WAR_LAND.land}" d="${land}"/>` +
+    `</svg>`
+  );
 }

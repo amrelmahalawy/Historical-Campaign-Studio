@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { query } from "./db";
@@ -6,10 +7,21 @@ import { getCurrentUser } from "./auth";
 
 export type Settings = Record<string, string>;
 
-export const getSettings = cache(async (): Promise<Settings> => {
+/*
+  Settings and factions are on every page and change rarely, so they are cached
+  between requests: a visitor's page needs no database round trip for them.
+  Staff edits clear them at once (refreshAll in ./refresh). A change made outside
+  the site (a script, the SQL console) shows within five minutes.
+*/
+const CACHE_SECONDS = 300;
+
+/** Straight from the database: for saving, which compares with what is stored now. */
+export async function loadSettings(): Promise<Settings> {
   const rows = await query<{ key: string; value: string | null }>("SELECT key, value FROM site_settings");
   return Object.fromEntries(rows.map((r) => [r.key, r.value ?? ""]));
-});
+}
+
+export const getSettings = cache(unstable_cache(loadSettings, ["site:settings"], { tags: ["settings"], revalidate: CACHE_SECONDS }));
 
 export type FooterColumn = { title: string; links: { label: string; url: string }[] };
 
@@ -32,12 +44,19 @@ export type UnitRow = {
   roblox_group_url: string | null;
   banner_color: string;
   position: number;
+  tag_style: string | null;
 };
 
-export const getUnits = cache(async () =>
-  query<UnitRow & { member_count: number }>(
-    `SELECT o.*, (SELECT COUNT(*)::int FROM member_org_units m WHERE m.org_unit_id = o.id) AS member_count
-     FROM org_units o ORDER BY o.position, o.name`
+export const getUnits = cache(
+  unstable_cache(
+    async () =>
+      query<UnitRow & { member_count: number }>(
+        `SELECT o.id, o.parent_id, o.name, o.slug, o.unit_type, o.description, o.roblox_group_url, o.banner_color, o.position, o.tag_style,
+                (SELECT COUNT(*)::int FROM member_org_units m WHERE m.org_unit_id = o.id) AS member_count
+         FROM org_units o ORDER BY o.position, o.name`
+      ),
+    ["org:units"],
+    { tags: ["units"], revalidate: CACHE_SECONDS }
   )
 );
 

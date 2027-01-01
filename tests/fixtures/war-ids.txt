@@ -1,0 +1,109 @@
+# Every entry on Wikipedia's "List of theaters and campaigns of World War II"
+# (fetched 2026-12-05; .superpowers/sdd/2026-12-05-hcs-overhaul/war-list.md),
+# one catalogue id per entry after merging the entries listed more than once.
+# tests/war.test.ts checks each id is in lib/war/catalogue.ts.
+
+# Pre-war: Asia
+japanese-invasion-of-manchuria
+january-28-incident
+defense-of-the-great-wall
+action-in-inner-mongolia
+suiyuan-campaign
+soviet-japanese-border-war
+second-sino-japanese-war
+
+# Pre-war: Europe and Africa
+july-putsch
+sudeten-german-uprising
+second-italo-abyssinian-war
+spanish-civil-war
+s-plan
+hungarian-invasion-of-carpatho-ukraine
+slovak-hungarian-war
+italian-invasion-of-albania
+
+# European Theatre
+invasion-of-poland
+soviet-invasion-of-poland
+invasion-of-denmark-and-norway
+continuation-war
+lapland-war
+liberation-of-finnmark
+phoney-war
+battle-of-france
+battle-of-britain
+western-front-1944-45
+shaef
+battle-of-normandy
+northern-france
+southern-france
+siegfried-line
+central-europe
+eastern-front
+
+# Mediterranean and Middle East
+afhq
+gibraltar
+adriatic
+palestine
+east-africa
+north-africa
+western-desert
+french-north-africa
+tunisia
+malta
+bahrain
+greco-italian-war
+invasion-of-yugoslavia
+battle-of-greece
+battle-of-crete
+world-war-ii-in-yugoslavia
+anglo-iraqi-war
+syria-lebanon
+invasion-of-iran
+invasion-of-sicily
+italian-campaign
+italian-civil-war
+liberation-of-corsica
+dodecanese-campaign
+alpes-maritimes
+
+# Pacific-Asian
+pacific-war
+abda-command
+pacific-theater-of-operations
+pacific-ocean-areas
+south-west-pacific-area
+south-east-asian-theatre
+burma-campaign
+china-burma-india-theater
+japan-campaign
+volcano-ryukyu
+soviet-japanese-war
+soviet-invasion-of-manchuria
+
+# Other theatres
+americas
+australia
+arctic-and-antarctica
+west-africa-1940
+battle-of-madagascar
+
+# Naval wars
+battle-of-the-atlantic
+arctic-convoys
+battle-of-the-mediterranean
+indian-ocean
+
+# Air wars
+strategic-bombing
+atomic-bombings
+
+# Contemporary wars
+chinese-civil-war
+winter-war
+franco-thai-war
+ecuadorian-peruvian-war
+northern-campaign-ira
+afghan-tribal-revolts
+greek-civil-war

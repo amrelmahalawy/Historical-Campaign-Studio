@@ -35,11 +35,14 @@ export async function consoleAccess(me: CurrentUser): Promise<ConsoleAccess> {
 /** Which dashboard sections this person can open. Cached per request (the layout and My work both ask). */
 export const dashboardSections = cache(async (me: CurrentUser): Promise<DashSection[]> => {
   const access = await consoleAccess(me);
-  if (access !== "full") return sectionsFor(access);
+  if (access === "none") return [];
+  // Command staff get Medals for their own units' medals, whatever their console tier.
+  if (access === "tasks") return sectionsFor(access, { medals: (await taskFacts(me.id)).isCommandStaff });
   const P = PERMISSIONS;
   const units = await manageableUnitIds(me);
-  const [counts] = await query<{ forms: number; tasks: number }>(
+  const [counts] = await query<{ forms: number; tasks: number; command: boolean }>(
     `SELECT (SELECT COUNT(*) FROM application_forms WHERE org_unit_id = ANY($2))::int AS forms,
+            EXISTS (SELECT 1 FROM org_unit_staff WHERE user_id = $1) AS command,
             ((SELECT COUNT(*) FROM org_unit_staff WHERE user_id = $1)
               + (SELECT COUNT(*) FROM tasks WHERE system = 'management' AND (assignee_user_id = $1 OR created_by = $1)))::int AS tasks`,
     [me.id, [...units]]
@@ -49,9 +52,11 @@ export const dashboardSections = cache(async (me: CurrentUser): Promise<DashSect
     releases: can(me, P.RELEASES_PUBLISH),
     tasks: can(me, P.TASKS_MANAGE) || counts.tasks > 0,
     applications: can(me, P.APPLICATIONS_MANAGE) || can(me, P.APPLICATIONS_REVIEW) || units.size > 0 || counts.forms > 0,
+    reports: can(me, P.POSTS_MODERATE),
     factions: units.size > 0,
     members: can(me, P.USERS_MANAGE) || can(me, P.CAREER_MANAGE),
-    medals: can(me, P.CAREER_MANAGE),
+    medals: can(me, P.CAREER_MANAGE) || counts.command,
+    titles: can(me, P.CAREER_MANAGE),
     forums: can(me, P.FORUMS_MANAGE),
     announcements: can(me, P.ANNOUNCEMENTS_MANAGE),
     profiles: can(me, P.PROFILES_MANAGE),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_IMAGES, checkOriginal, fitWithin, type MediaBucket, type MediaRow } from "@/lib/media/rules";
 import { Button, cx } from "@/components/ui";
 
@@ -58,12 +58,15 @@ export function ImageDrop({
   name,
   bucket,
   max = MAX_IMAGES,
-  initial = []
+  initial = [],
+  onChange
 }: {
   name: string;
   bucket: MediaBucket;
   max?: number;
   initial?: MediaRow[];
+  /** Called with the uploaded images, in order, whenever they change (for live previews). */
+  onChange?: (images: { id: number; src: string }[]) => void;
 }) {
   const [items, setItems] = useState<Item[]>(() =>
     initial.map((r) => ({ uid: `i${r.id}`, id: r.id, src: thumb(bucket, r), name: `Image ${r.id}`, status: "done" as const }))
@@ -73,6 +76,12 @@ export function ImageDrop({
   const [notice, setNotice] = useState("");
   const [dragUid, setDragUid] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    onChange?.(items.filter((it) => it.status === "done" && it.id).map((it) => ({ id: it.id!, src: it.src })));
+    // Only the items matter; callers needn't memoise onChange.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
 
   const patch = (uid: string, p: Partial<Item>) => setItems((cur) => cur.map((it) => (it.uid === uid ? { ...it, ...p } : it)));
 

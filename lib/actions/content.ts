@@ -3,8 +3,8 @@
 import { z } from "zod";
 import { actor } from "@/lib/auth";
 import { run, type ActionState } from "@/lib/action";
-import { CAMPAIGNS, type CampaignId } from "@/lib/campaigns";
-import { getSettings } from "@/lib/data";
+import { CAMPAIGN_LIST, type CampaignId } from "@/lib/campaigns";
+import { loadSettings } from "@/lib/data";
 import { one, query, transaction } from "@/lib/db";
 import { audit } from "@/lib/events";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -105,14 +105,14 @@ export async function saveSettings(_prev: ActionState, fd: FormData) {
         banner_tone: z.enum(["info", "signal", "alert", "ok"]).default("info"),
         banner_link: optionalSafeUrl.transform((v) => v ?? ""),
         signups_open: z.enum(["1", "0"]).default("1"),
-        home_campaign: z.enum(CAMPAIGNS.map((c) => c.id) as [CampaignId, ...CampaignId[]]).default("normandy"),
+        home_campaign: z.enum(CAMPAIGN_LIST.map((c) => c.id) as [CampaignId, ...CampaignId[]]).default("normandy"),
         page_rules: z.string().trim().max(PAGE_MAX, "Keep the community rules under 20,000 characters."),
         page_privacy: z.string().trim().max(PAGE_MAX, "Keep the privacy policy under 20,000 characters."),
         page_terms: z.string().trim().max(PAGE_MAX, "Keep the terms of service under 20,000 characters.")
       })
       .refine((v) => !v.banner_enabled || v.banner_text.length > 0, "Write the notice text, or turn the notice off.")
       .parse(formObject(fd));
-    const before = await getSettings();
+    const before = await loadSettings();
     const changed = SETTING_KEYS.filter((k) => (before[k] ?? "") !== input[k]);
     if (!changed.length) return "Nothing changed.";
     await transaction(async (tx) => {

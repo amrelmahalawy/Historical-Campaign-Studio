@@ -1,19 +1,26 @@
 @import "tailwindcss";
 
 /*
-  HCS design tokens.
-  Base: "campaign map" — chart-paper and ink, a sea-blue for actions, one
-  amber signal colour reserved for the primary call to action.
+  HCS design tokens: the War room.
+  Dark map tones (the default look of the landing's battle), chart paper and
+  ink in the light theme. Amber is the one action colour: links, buttons,
+  focus. Allied blue and Axis red (--allied, --axis) mark the two sides and
+  nothing else. --water tints the sea on the maps.
   Dossier tones (manila / graphite) are used only on service records.
-  Game pages use the dark "launcher" surface regardless of theme.
+  Type: Big Shoulders Stencil for headings, Public Sans for everything else.
+  The staff console (.console) sets its headings in Public Sans too.
 */
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* Not inline, so a subtree (the console) can swap the heading face. */
+@theme {
+  --font-display: var(--font-stencil), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+  --font-record: var(--font-public-sans), system-ui, sans-serif;
+}
+
 @theme inline {
-  --font-display: var(--font-barlow-condensed), "Arial Narrow", sans-serif;
-  --font-sans: var(--font-barlow), system-ui, sans-serif;
-  --font-record: var(--font-courier-prime), "Courier New", monospace;
 
   --color-paper: var(--paper);
   --color-surface: var(--surface);
@@ -37,36 +44,47 @@
   --color-night-2: #142330;
 }
 
+/* Light: chart paper and pencil. --sea is the action colour (amber, darkened to read on paper). */
 :root {
-  --paper: #e9ede5;
-  --surface: #f6f8f3;
-  --raised: #ffffff;
-  --ink: #12202b;
-  --muted: #4f5f68;
-  --line: #c6cfc4;
-  --sea: #2f5d6e;
-  --sea-strong: #1f4452;
+  --paper: #eceae2;
+  --surface: #f5f3ec;
+  --raised: #fdfcf8;
+  --ink: #141f27;
+  --muted: #536068;
+  --line: #cdcabd;
+  --sea: #8c5a06;
+  --sea-strong: #6b4300;
   --signal: #d99a1e;
+  --focus: #8c5a06;
   --alert: #a83a28;
   --ok: #33704a;
-  --contour: #9fb2a6;
+  --water: #2f5d6e;
+  --contour: #b4b7a6;
   color-scheme: light;
 }
 
+/* Dark: the War room. Night-time map tones, signal amber for every action. */
 [data-theme="dark"] {
-  --paper: #0f1a22;
-  --surface: #14222c;
+  --paper: #0d1820;
+  --surface: #13232d;
   --raised: #1a2b37;
-  --ink: #e3e9e2;
-  --muted: #9aabb3;
-  --line: #2a3d49;
-  --sea: #79adbf;
-  --sea-strong: #a4cbd8;
+  --ink: #e2e8e1;
+  --muted: #94a6ad;
+  --line: #253845;
+  --sea: #e8ae3a;
+  --sea-strong: #f4c76b;
   --signal: #e8ae3a;
+  --focus: #f0b94a;
   --alert: #e07a63;
   --ok: #7cc193;
-  --contour: #2d4452;
+  --water: #79adbf;
+  --contour: #22384a;
   color-scheme: dark;
+}
+
+/* The staff console keeps its headings plain: dense tables read better without the stencil. */
+.console {
+  --font-display: var(--font-public-sans), system-ui, sans-serif;
 }
 
 @layer base {
@@ -95,8 +113,16 @@
     text-wrap: pretty;
   }
   :focus-visible {
-    outline: 2px solid var(--signal);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+  h1,
+  h2 {
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .font-record {
+    font-variant-numeric: tabular-nums;
   }
   ::selection {
     background: color-mix(in oklab, var(--signal) 45%, transparent);
@@ -193,24 +219,6 @@
   }
 }
 
-/* The one orchestrated motion moment: map markers settle onto the hero. */
-@keyframes marker-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-36px) scale(0.7);
-  }
-  60% {
-    opacity: 1;
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.animate-marker {
-  animation: marker-drop 520ms cubic-bezier(0.2, 0.8, 0.2, 1.1) both;
-}
-
 /* ---------------------------------------------------------------------------
    Motion. Everything here is decorative and switches off under
    prefers-reduced-motion (see the global rule above, plus the overrides below).
@@ -227,75 +235,6 @@
   to {
     stroke-dashoffset: 0;
   }
-}
-
-/* Pointer parallax on the hero map (driven by --mx / --my from MapStage). */
-.map-stage {
-  --mx: 0;
-  --my: 0;
-}
-.map-stage .parallax-far {
-  transform: translate3d(calc(var(--mx) * -14px), calc(var(--my) * -10px), 0) scale(1.04);
-  transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.map-stage .parallax-near {
-  transform: translate3d(calc(var(--mx) * 8px), calc(var(--my) * 6px), 0);
-  transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-/* A slow sonar ping behind each faction marker. */
-.marker-ping {
-  animation: marker-ping 2.8s cubic-bezier(0, 0, 0.2, 1) infinite;
-  animation-delay: var(--ping-delay, 0ms);
-}
-@keyframes marker-ping {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.55;
-  }
-  80%,
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-/* Scroll reveal. Hidden only when scripting can reveal it again. */
-@media (scripting: enabled) {
-  .reveal:not([data-shown]) {
-    opacity: 0;
-    translate: 0 18px;
-  }
-}
-.reveal {
-  transition:
-    opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms),
-    translate 700ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms);
-}
-
-/* 3D tilt + glare for game tiles. */
-.tilt {
-  --rx: 0deg;
-  --ry: 0deg;
-  position: relative;
-  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  transform-style: preserve-3d;
-}
-.tilt[data-tilting] {
-  transition: transform 80ms linear;
-}
-.tilt-glare {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.14), transparent 45%);
-  opacity: 0;
-  transition: opacity 300ms;
-}
-.tilt[data-tilting] .tilt-glare {
-  opacity: 1;
 }
 
 /* Rubber stamp landing on a service record. */
@@ -375,18 +314,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal:not([data-shown]) {
-    opacity: 1;
-    translate: none;
-  }
   .contours-draw path {
     stroke-dashoffset: 0;
-  }
-  .marker-ping {
-    display: none;
-  }
-  .tilt {
-    transform: none;
   }
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -395,70 +324,15 @@
   }
 }
 
-/* The front line between factions marches slowly. */
-.front-line {
-  opacity: 0.55;
-  animation:
-    front-fade 900ms ease-out 1.4s both,
-    front-march 2.4s linear infinite;
-}
-@keyframes front-fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes front-march {
-  to {
-    stroke-dashoffset: -26;
-  }
-}
-
-/* Headline copy settles in while the contours draw. */
-.hero-copy > * {
-  animation: copy-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.hero-copy > :nth-child(2) {
-  animation-delay: 90ms;
-}
-.hero-copy > :nth-child(3) {
-  animation-delay: 180ms;
-}
 @keyframes copy-in {
   from {
     opacity: 0;
     translate: 0 14px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .front-line {
-    animation: none;
-  }
-}
 
-/* The launcher's Play button breathes softly to draw the eye. */
-.play-glow {
-  animation: play-glow 2.6s ease-in-out 1.2s infinite;
-}
-@keyframes play-glow {
-  0%,
-  100% {
-    box-shadow:
-      inset 0 -2px 0 rgb(0 0 0 / 0.18),
-      0 0 0 0 color-mix(in oklab, var(--signal) 0%, transparent);
-  }
-  50% {
-    box-shadow:
-      inset 0 -2px 0 rgb(0 0 0 / 0.18),
-      0 0 0 10px color-mix(in oklab, var(--signal) 18%, transparent);
-  }
-}
 details[open] > summary + * {
   animation: copy-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-@media (prefers-reduced-motion: reduce) {
-  .play-glow {
-    animation: none;
-  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -475,7 +349,7 @@ details[open] > summary + * {
   background: radial-gradient(circle, #fffbe6 0 12%, #ffd57a 28%, rgb(255 140 40 / 0.55) 48%, transparent 70%);
   mix-blend-mode: screen;
 }
-:root:not([data-theme="dark"]) .fx-flash {
+:root:not([data-theme="dark"]) .fx-flash:not(.war-room *) {
   mix-blend-mode: normal;
   background: radial-gradient(circle, #fff6d8 0 12%, #ffc04d 30%, rgb(230 110 30 / 0.5) 50%, transparent 70%);
 }
@@ -483,7 +357,7 @@ details[open] > summary + * {
   border: 2px solid rgb(255 214 140 / 0.75);
   box-shadow: 0 0 12px rgb(255 190 90 / 0.35);
 }
-:root:not([data-theme="dark"]) .fx-ring {
+:root:not([data-theme="dark"]) .fx-ring:not(.war-room *) {
   border-color: rgb(120 90 50 / 0.45);
   box-shadow: none;
 }
@@ -515,7 +389,7 @@ details[open] > summary + * {
   background: linear-gradient(90deg, transparent, rgb(255 190 80 / 0.7) 55%, #fff4c9);
   box-shadow: 0 0 6px rgb(255 190 80 / 0.8);
 }
-:root:not([data-theme="dark"]) .fx-tracer {
+:root:not([data-theme="dark"]) .fx-tracer:not(.war-room *) {
   background: linear-gradient(90deg, transparent, rgb(220 120 20 / 0.75) 55%, #f3a52a);
   box-shadow: 0 0 4px rgb(230 130 20 / 0.6);
 }
@@ -529,28 +403,6 @@ details[open] > summary + * {
   transform-origin: 0 50%;
   background: #ffcf6e;
   box-shadow: 0 0 4px #ff9f2e;
-}
-.fx-hole {
-  border-radius: 0;
-}
-.fx-casing {
-  width: 4px !important;
-  height: 11px !important;
-  margin: -5px 0 0 -2px !important;
-  border-radius: 1px 1px 2px 2px;
-  background: linear-gradient(90deg, #8c6c27, #e6c879 45%, #a8842f);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
-}
-
-/* Rounds in the crosshair's clip slide back in on reload. */
-.clip-round {
-  animation: clip-load 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  animation-delay: calc(var(--i) * 60ms);
-}
-@keyframes clip-load {
-  from {
-    translate: 0 -5px;
-  }
 }
 
 /* Embers drifting up through the dark launcher. */
@@ -621,33 +473,6 @@ details[open] > summary + * {
   }
 }
 
-/* Weapon silhouettes: a slow steel sheen, and a slide-in on game tiles. */
-.weapon-sheen {
-  -webkit-mask: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.55) 50%, #000 60%) 0 0 / 300% 100%;
-  mask: linear-gradient(100deg, #000 40%, rgb(0 0 0 / 0.55) 50%, #000 60%) 0 0 / 300% 100%;
-  animation: sheen 7s ease-in-out 1.5s infinite;
-}
-@keyframes sheen {
-  0% {
-    -webkit-mask-position: 100% 0;
-    mask-position: 100% 0;
-  }
-  45%,
-  100% {
-    -webkit-mask-position: 0 0;
-    mask-position: 0 0;
-  }
-}
-.weapon-in {
-  animation: weapon-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 250ms both;
-}
-@keyframes weapon-in {
-  from {
-    opacity: 0;
-    translate: 60px 0;
-  }
-}
-
 /* Dog tag hangs from its chain and swings when touched. */
 .dog-tag {
   transform-origin: 50% -30px;
@@ -703,28 +528,12 @@ details[open] > summary + * {
 @media (prefers-reduced-motion: reduce) {
   .ember,
   .smoke,
-  .weapon-sheen,
   .dog-tag,
   .dog-tag:hover {
     animation: none;
   }
   .ember {
     display: none;
-  }
-}
-
-/* The rifle is set down on the table after the map draws. */
-.table-rifle {
-  animation: set-down 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 900ms both;
-}
-.table-round {
-  animation: set-down 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 1500ms both;
-}
-@keyframes set-down {
-  from {
-    opacity: 0;
-    translate: -30px -18px;
-    filter: drop-shadow(0 40px 24px rgb(18 32 43 / 0.25));
   }
 }
 
@@ -817,22 +626,13 @@ details[open] > summary + * {
     opacity: 0.12;
   }
 }
-.fx-enbloc {
-  width: 6px !important;
-  height: 14px !important;
-  margin: -7px 0 0 -3px !important;
-  border-radius: 1px;
-  border: 1.6px solid #6b7276;
-  border-top: none;
-  background: transparent;
-}
 
 /* ---------------------------------------------------------------------------
    The home page operations map (components/campaign-map.tsx) and the battle
    on it (components/theatre.ts). Each campaign's terrain sets the palette.
    --------------------------------------------------------------------------- */
 .map-stage {
-  --nm-sea: color-mix(in oklab, var(--sea) 16%, var(--surface));
+  --nm-sea: color-mix(in oklab, var(--water) 16%, var(--surface));
   --nm-land: color-mix(in oklab, #d9d3b4 45%, var(--surface));
   --nm-ink: color-mix(in oklab, var(--ink) 70%, transparent);
 }
@@ -890,7 +690,7 @@ details[open] > summary + * {
 }
 .nm-shallows {
   fill: none;
-  stroke: color-mix(in oklab, var(--sea) 22%, var(--nm-sea));
+  stroke: color-mix(in oklab, var(--water) 22%, var(--nm-sea));
   stroke-width: 14px;
   stroke-linejoin: round;
 }
@@ -908,7 +708,7 @@ details[open] > summary + * {
 }
 .nm-river {
   fill: none;
-  stroke: color-mix(in oklab, var(--sea) 70%, var(--nm-land));
+  stroke: color-mix(in oklab, var(--water) 70%, var(--nm-land));
   stroke-width: 1.6px;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -930,8 +730,8 @@ details[open] > summary + * {
   stroke-width: 1px;
 }
 .nm-marsh {
-  fill: color-mix(in oklab, var(--sea) 18%, var(--nm-land));
-  stroke: color-mix(in oklab, var(--sea) 40%, var(--nm-land));
+  fill: color-mix(in oklab, var(--water) 18%, var(--nm-land));
+  stroke: color-mix(in oklab, var(--water) 40%, var(--nm-land));
   stroke-width: 1px;
   stroke-dasharray: 2 3;
 }
@@ -1027,7 +827,7 @@ details[open] > summary + * {
   font-size: 1.05rem;
   font-style: italic;
   letter-spacing: 0.08em;
-  color: color-mix(in oklab, var(--sea) 70%, var(--ink));
+  color: color-mix(in oklab, var(--water) 70%, var(--ink));
   opacity: 0.6;
 }
 .nm-region-label {
@@ -1091,6 +891,262 @@ details[open] > summary + * {
 }
 .nm-objective .nm-town-name {
   margin-left: 12px;
+}
+
+/* Historical features (components/feature-layer.tsx): the symbol is on the
+   canvas; this is its hit area, its name and its focus ring. */
+.nm-feature {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  translate: -7px -50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: nowrap;
+  font-size: 0.66rem;
+  line-height: 1;
+  color: var(--nm-ink);
+  cursor: default;
+  pointer-events: auto;
+}
+.nm-feature-dot {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 3px;
+}
+.nm-feature-town .nm-feature-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--nm-ink);
+}
+.nm-feature-name {
+  text-shadow:
+    0 0 3px var(--nm-land),
+    0 0 2px var(--nm-land);
+}
+.nm-feature[data-tone] .nm-feature-name {
+  color: color-mix(in oklab, var(--c) 65%, var(--nm-ink));
+}
+.nm-feature:hover .nm-feature-dot,
+.nm-feature:focus-visible .nm-feature-dot {
+  outline: 2px solid var(--signal);
+  outline-offset: 0;
+}
+.nm-feature:focus-visible {
+  outline: none;
+}
+.nm-feature[data-hidden] .nm-feature-name {
+  visibility: hidden;
+}
+.nm-feature[data-flip] {
+  flex-direction: row-reverse;
+  translate: calc(-100% + 7px) -50%;
+}
+/* Features stacked on one point fan out round it (--dx, --dy: px, set by the layer). */
+.nm-feature {
+  translate: calc(-7px + var(--dx, 0px)) calc(-50% + var(--dy, 0px));
+}
+.nm-feature[data-flip] {
+  translate: calc(-100% + 7px + var(--dx, 0px)) calc(-50% + var(--dy, 0px));
+}
+.nm-feature[aria-expanded="true"] .nm-feature-dot {
+  outline: 2px solid var(--signal);
+}
+/* A town whose name a feature of the same place already shows. */
+.nm-town[data-dupe] .nm-town-name {
+  visibility: hidden;
+}
+/* A name that could only sit on a drawn footprint (declutter.ts): a plate in the land colour, outside its box so placement holds. */
+.nm-town[data-plate] .nm-town-name,
+.nm-feature[data-plate] .nm-feature-name {
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--nm-land) 88%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--nm-land) 88%, transparent);
+}
+
+/* The inset: one installation drawn from its own data, over the map's corner (a bottom sheet on phones). */
+.map-stage {
+  --nm-runway: #a89f8a;
+  --nm-building: color-mix(in oklab, #7d7563 80%, transparent);
+}
+[data-theme="dark"] .map-stage {
+  --nm-runway: #8a836f;
+  --nm-building: color-mix(in oklab, #9aa39a 75%, transparent);
+}
+.nm-inset {
+  position: absolute;
+  z-index: 8;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: min(22rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.5rem);
+  overflow: auto;
+  padding: 0.75rem 0.9rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--raised) 96%, transparent);
+  color: var(--ink);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.7);
+  overscroll-behavior: contain;
+}
+.nm-inset:focus {
+  outline: none;
+}
+.nm-inset-close {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: 3px;
+  color: var(--muted);
+}
+.nm-inset-close:hover,
+.nm-inset-close:focus-visible {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+}
+.nm-inset-close:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 1px;
+}
+.nm-inset-plan {
+  max-height: 15rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.nm-inset-ground {
+  fill: var(--nm-land);
+}
+.nm-inset-scale path {
+  stroke: var(--ink);
+  fill: none;
+}
+.nm-inset-scale text,
+.nm-inset-north text {
+  fill: var(--ink);
+  font-family: var(--font-sans, inherit);
+}
+.nm-inset-north path {
+  fill: var(--ink);
+}
+@media (max-width: 39.99rem) {
+  .nm-inset {
+    position: fixed;
+    z-index: 60;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 70svh;
+    border-radius: 10px 10px 0 0;
+    border-bottom: 0;
+    background: var(--raised);
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Zoom buttons on a zoomable map (map-zoom.tsx). */
+.map-zoom {
+  position: absolute;
+  z-index: 7;
+  left: 0.75rem;
+  top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--line);
+}
+.map-zoom button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: color-mix(in oklab, var(--raised) 94%, transparent);
+  color: var(--ink);
+}
+.map-zoom button:hover:not(:disabled) {
+  background: var(--surface);
+}
+.map-zoom button:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+}
+.map-zoom button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+.map-zoom-level {
+  position: absolute;
+  left: calc(100% + 0.4rem);
+  top: 0.4rem;
+  font-size: 0.72rem;
+  color: var(--nm-ink);
+  white-space: nowrap;
+}
+/* A zoomable map (map-zoom.tsx): the page keeps vertical scrolling until the map is zoomed. */
+.zoom-stage {
+  touch-action: pan-y;
+}
+.zoom-stage[data-zoomed] {
+  touch-action: none;
+  cursor: grab;
+}
+.zoom-stage[data-zoomed]:active {
+  cursor: grabbing;
+}
+.zoom-stage:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+/* "Hold Ctrl and scroll to zoom", for a moment after a plain wheel over the map. */
+.map-zoom-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: rgb(0 0 0 / 0.38);
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.map-zoom-hint span {
+  padding: 0.45rem 0.8rem;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 0.95rem;
+}
+.map-zoom-hint[data-show] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-zoom-hint {
+    transition: none;
+  }
+}
+/* On paper the map is whole and unzoomed (map-zoom.tsx also unzooms it before printing) and has no controls. */
+@media print {
+  .map-zoom,
+  .map-zoom-hint {
+    display: none !important;
+  }
+  .review-stage {
+    --k: 1 !important;
+  }
+  .review-stage > svg {
+    transform: none !important;
+  }
 }
 
 /* Objectives: a control ring that fills with the colour of whoever holds it. */
@@ -1288,20 +1344,15 @@ details[open] > summary + * {
   box-shadow: 0 0 3px rgb(255 190 80 / 0.7);
 }
 
-/* A headquarters pin near the right edge carries its name on the left. */
-.hq[data-flip] {
+/* A faction pin near the right edge carries its name on the left. */
+.faction-pin[data-flip] {
   --tw-translate-x: calc(-100% + 14px);
 }
-.hq[data-flip] > a {
+.faction-pin[data-flip] > a {
   flex-direction: row-reverse;
 }
-
-/* The legend takes the top corner when the situation report needs the bottom one. */
-@media (min-width: 64rem) {
-  .map-stage[data-sitrep="bottom"] .map-legend {
-    top: 1.25rem;
-    bottom: auto;
-  }
+.faction-pin[data-hidden] {
+  visibility: hidden;
 }
 
 /* Weather over the map: snow in the Ardennes, blowing dust at Alamein. */
@@ -1334,10 +1385,6 @@ details[open] > summary + * {
   }
 }
 
-/* Situation report: newest line slides in. */
-.sitrep-line:first-child {
-  animation: copy-in 400ms cubic-bezier(0.2, 0.7, 0.2, 1);
-}
 .map-card {
   animation: pop-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
   transform-origin: top left;
@@ -1367,9 +1414,6 @@ details[open] > summary + * {
   --allied: #7ea6d6;
   --axis: #e07a63;
 }
-.atlas-void {
-  fill: color-mix(in oklab, var(--surface) 80%, var(--line));
-}
 .atlas-sphere {
   fill: var(--nm-sea);
 }
@@ -1378,13 +1422,6 @@ details[open] > summary + * {
   stroke: var(--nm-ink);
   stroke-opacity: 0.14;
   stroke-width: 0.8px;
-}
-.atlas-country {
-  fill: var(--nm-land);
-  stroke: var(--nm-ink);
-  stroke-opacity: 0.38;
-  stroke-width: 0.7px;
-  stroke-linejoin: round;
 }
 .atlas-key {
   display: inline-block;
@@ -1396,51 +1433,631 @@ details[open] > summary + * {
 .atlas-key[data-result="axis"] {
   background: var(--axis);
 }
-.atlas-pin {
-  --c: var(--allied);
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  translate: -7px -50%;
-  white-space: nowrap;
-  border-radius: 6px;
-  outline-offset: 3px;
+
+/* Force tones (lib/war/forces.ts, TONE_HEX): Allied blue and Axis red only
+   for those blocs; resistance green; civilians stone grey; neutral slate;
+   violet and ochre for the two sides of a war outside the Allied/Axis split. */
+:root {
+  --tone-allied: #3f6fa8;
+  --tone-axis: #9c3328;
+  --tone-resistance: #2e7a4c;
+  --tone-civilian: #6b665c;
+  --tone-neutral: #4f6672;
+  --tone-violet: #6a4ba6;
+  --tone-ochre: #7f6224;
 }
-.atlas-pin[data-result="axis"] {
-  --c: var(--axis);
+[data-theme="dark"] {
+  --tone-allied: #7ea6d6;
+  --tone-axis: #e07a63;
+  --tone-resistance: #7cc193;
+  --tone-civilian: #b5ada0;
+  --tone-neutral: #9db4bf;
+  --tone-violet: #b7a0e0;
+  --tone-ochre: #c9ab68;
 }
-.atlas-dot {
-  width: 14px;
-  height: 14px;
+[data-tone="allied"] { --c: var(--tone-allied); }
+[data-tone="axis"] { --c: var(--tone-axis); }
+[data-tone="resistance"] { --c: var(--tone-resistance); }
+[data-tone="civilian"] { --c: var(--tone-civilian); }
+[data-tone="neutral"] { --c: var(--tone-neutral); }
+[data-tone="violet"] { --c: var(--tone-violet); }
+[data-tone="ochre"] { --c: var(--tone-ochre); }
+.tone-dot,
+.tone-swatch {
+  display: inline-block;
   flex: none;
   border-radius: 9999px;
   background: var(--c);
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 3.5px var(--c);
-  transition: scale 150ms;
 }
-.atlas-pin:hover .atlas-dot,
-.atlas-pin:focus-visible .atlas-dot {
-  scale: 1.3;
+.tone-dot {
+  width: 0.5rem;
+  height: 0.5rem;
 }
-.atlas-name {
+.tone-swatch {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+/* The whole war (/battles): a dark world map with a mark per record, and the list by heading. */
+.wa-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.wa-range {
+  width: min(26rem, 100%);
+  accent-color: var(--signal);
+}
+.wa-year {
+  min-width: 5.5rem;
   font-family: var(--font-display);
-  font-size: 1rem;
-  line-height: 1;
-  color: var(--ink);
-  text-shadow:
-    0 0 3px var(--surface),
-    0 0 3px var(--surface),
-    0 0 6px var(--surface);
+  font-size: 1.5rem;
 }
-.atlas-pin[data-flip] {
+.wa-reset {
+  font-size: 0.9rem;
+  color: var(--sea);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wa-reset:disabled {
+  color: var(--muted);
+  text-decoration: none;
+}
+.wa-count {
+  flex-basis: 100%;
+}
+/* The atlas map is not a .map-stage, so it sets the map tones itself. */
+.wa-map {
+  --nm-sea: color-mix(in oklab, var(--water) 16%, var(--surface));
+  --nm-land: color-mix(in oklab, #d9d3b4 45%, var(--surface));
+  --nm-ink: color-mix(in oklab, var(--ink) 70%, transparent);
+}
+[data-theme="dark"] .wa-map {
+  --nm-sea: #0d1c26;
+  --nm-land: #1a2a2a;
+  --nm-ink: #9fb3b5;
+}
+.wa-map {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+}
+.wa-land {
+  fill: var(--nm-land);
+  stroke: var(--nm-ink);
+  stroke-opacity: 0.3;
+  stroke-width: 0.6px;
+}
+.wa-mark circle {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 1.4px;
+  transition: r 150ms;
+}
+.wa-mark[data-scene] circle {
+  fill: var(--signal);
+  stroke: var(--paper);
+}
+.wa-mark:hover circle {
+  fill: var(--signal);
+}
+.wa-label {
+  font-family: var(--font-display);
+  font-size: 15px;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms;
+}
+.wa-mark:hover .wa-label {
+  opacity: 1;
+}
+.wa-key {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 9999px;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+}
+.wa-key[data-scene] {
+  border-color: var(--paper);
+  background: var(--signal);
+}
+.wa-heading {
+  display: grid;
+  gap: 0.5rem 2.5rem;
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 48rem) {
+  .wa-heading {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+  .wa-heading > div:first-child {
+    position: sticky;
+    top: 5rem;
+    align-self: start;
+  }
+}
+.wa-list > li + li {
+  border-top: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+}
+.wa-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+}
+.wa-when {
+  color: var(--muted);
+}
+.wa-forces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.wa-forces > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.wa-animated {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--signal);
+}
+.wa-animated-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--signal);
+}
+.wa-reviews {
+  columns: 16rem 3;
+  column-gap: 2.5rem;
+}
+.wa-reviews > li {
+  break-inside: avoid;
+  padding: 0.3rem 0;
+}
+
+/* A record's page (/battles/[id]). */
+.forces-panel {
+  display: grid;
+  gap: 1.75rem 2.5rem;
+}
+@media (min-width: 48rem) {
+  .forces-panel {
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  }
+}
+.forces-item {
+  border-left: 3px solid var(--c);
+  padding-left: 1rem;
+}
+.record-theatre {
+  border-block: 1px solid var(--line);
+}
+.war-stage.record-stage {
+  height: clamp(18rem, 62vw, 40rem);
+}
+.war-stage.record-stage::after {
+  display: none;
+}
+.record-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 1rem 1.25rem;
+}
+.record-sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+}
+.record-log {
+  max-width: 40rem;
+  margin: 0 1.25rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+}
+@media (min-width: 40rem) {
+  .record-controls {
+    padding-inline: 2rem;
+  }
+  .record-log {
+    margin-inline: 2rem;
+  }
+}
+.record-coming {
+  border: 1px dashed var(--line);
+  border-radius: 3px;
+  padding: 1.5rem;
+  background: var(--surface);
+}
+.record-phases {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 48rem;
+  border-left: 2px solid var(--line);
+  padding-left: 1.5rem;
+}
+.record-related {
+  display: grid;
+  gap: 2rem;
+}
+@media (min-width: 48rem) {
+  .record-related {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Operational and command scenes (scene-map.tsx, scene-theatre.tsx; plan
+   Task 8b): one canvas over the server's map, its labels above the canvas,
+   the features layer and the markers above both; the timeline below. */
+.scene-canvas {
+  z-index: 1;
+}
+.scene-map > .geo,
+.scene-map > .geo-x,
+.scene-map > .geo-y {
+  z-index: 2;
+}
+.scene-theatre .nm-features {
+  z-index: 3;
+}
+.scene-markers {
+  z-index: 4;
+}
+/* The first phase, drawn on the server until the canvas takes over. */
+.scene-poster-ground {
+  fill: var(--c);
+  fill-opacity: 0.24;
+  stroke: var(--c);
+  stroke-opacity: 0.9;
+  stroke-width: 1.8px;
+  stroke-linejoin: round;
+}
+.map-stage[data-live] .scene-poster {
+  display: none;
+}
+.scene-marker {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  translate: -7px -50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.72rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--nm-ink);
+  text-decoration: none;
+  pointer-events: auto;
+  cursor: default;
+}
+a.scene-marker {
+  cursor: pointer;
+}
+.scene-marker[data-flip] {
   flex-direction: row-reverse;
   translate: calc(-100% + 7px) -50%;
 }
-.atlas-pin[data-hidden] .atlas-name {
+.scene-marker[data-hidden] .scene-marker-name {
   visibility: hidden;
+}
+.scene-marker-dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 3px;
+}
+.scene-marker-dot::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--nm-land);
+  border: 2px solid var(--c, var(--nm-ink));
+}
+/* A battle: a filled mark in the signal colour, with a slow ring (none with reduced motion). */
+.scene-marker[data-kind="battle"] .scene-marker-dot::before {
+  background: var(--signal);
+  border-color: var(--nm-land);
+}
+.scene-marker[data-kind="battle"] .scene-marker-dot::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 2px solid var(--signal);
+  border-radius: 50%;
+  animation: scene-pulse 2.4s ease-out infinite;
+}
+@keyframes scene-pulse {
+  from {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-marker[data-kind="battle"] .scene-marker-dot::after {
+    animation: none;
+    transform: scale(1.5);
+    opacity: 0.55;
+  }
+}
+/* A partisan action: a small diamond in the resistance's colour. */
+.scene-marker:is([data-kind="rail"], [data-kind="road"], [data-kind="ambush"]) .scene-marker-dot::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  border-width: 1.5px;
+  border-color: var(--nm-land);
+  background: var(--c);
+  rotate: 45deg;
+}
+/* At sea and in the air (plan Task 8c). A convoy: a short file of ships; a group at sea: a small wedge;
+   a ship sunk: a quiet ring with a dot, nothing more; a raid: a filled dot; a place bombed: a plain ring. */
+.scene-marker[data-kind="convoy"] .scene-marker-dot::before {
+  width: 11px;
+  height: 6px;
+  border-radius: 3px;
+  border-width: 1.5px;
+  border-color: var(--nm-land);
+  background: var(--c);
+}
+.scene-marker[data-kind="group"] .scene-marker-dot::before {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--c);
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 28% 50%);
+}
+.scene-marker[data-kind="sinking"] .scene-marker-dot::before {
+  width: 8px;
+  height: 8px;
+  border-width: 1.5px;
+  background: radial-gradient(circle, var(--c) 0 1.5px, var(--nm-land) 2px);
+}
+.scene-marker[data-kind="raid"] .scene-marker-dot::before {
+  width: 7px;
+  height: 7px;
+  border-width: 1.5px;
+  border-color: var(--nm-land);
+  background: var(--c);
+}
+.scene-marker[data-kind="target"] .scene-marker-dot::before {
+  width: 13px;
+  height: 13px;
+  border-width: 1.5px;
+  background: none;
+}
+.scene-marker-name {
+  font-weight: 600;
+  color: var(--ink);
+  text-shadow:
+    0 0 3px var(--nm-land),
+    0 0 2px var(--nm-land);
+}
+a.scene-marker:hover .scene-marker-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.scene-marker:hover .scene-marker-dot,
+.scene-marker:focus-visible .scene-marker-dot {
+  outline: 2px solid var(--signal);
+  outline-offset: 0;
+}
+.scene-marker:focus-visible {
+  outline: none;
+}
+.scene-tip {
+  z-index: 5;
+  width: min(18rem, 70vw);
+  margin-top: 12px;
+  padding: 0.6rem 0.8rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--raised) 95%, transparent);
+  color: var(--ink);
+  box-shadow: 0 14px 34px -16px rgb(0 0 0 / 0.7);
+  pointer-events: none;
+  translate: 10px 0;
+}
+.scene-tip[data-side="l"] {
+  translate: calc(-100% - 10px) 0;
+}
+/* The timeline, laid out like a battle review's: buttons, the scrubber with its date, the phase. */
+.scene-controls {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 1rem 1.25rem 0.5rem;
+}
+.scene-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+/* Until the moving map has loaded: why the steps wait, on its own line under the buttons. */
+.scene-status {
+  flex-basis: 100%;
+  max-width: 16rem;
+}
+.scene-scrub {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+.scene-date {
+  min-width: 9.5rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+.scene-range {
+  width: 100%;
+  accent-color: var(--signal);
+}
+.scene-ticks {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.scene-ticks [data-on] {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (max-width: 39.99rem) {
+  .scene-ticks,
+  .scene-map > .geo-x {
+    display: none;
+  }
+  .scene-scrub {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.scene-readout {
+  max-width: 48rem;
+  border-left: 2px solid var(--signal);
+  padding-left: 1rem;
+}
+.scene-source {
+  max-width: 48rem;
+}
+.scene-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 0.5rem 1.25rem 1.25rem;
+  font-size: 0.85rem;
+}
+.scene-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.scene-swatch {
+  width: 1.1rem;
+  height: 0.7rem;
+  flex: none;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--c) 28%, transparent);
+  border: 1.5px solid var(--c);
+}
+.scene-swatch[data-kind="zone"] {
+  border-style: dashed;
+}
+.scene-swatch[data-kind="route"] {
+  height: 0;
+  border: 0;
+  border-top: 2px dotted var(--c);
+  background: none;
+}
+.scene-swatch[data-kind="civilian"] {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+}
+.scene-swatch[data-kind="arrow"] {
+  border: 0;
+  border-radius: 0;
+  background: var(--nm-ink);
+  clip-path: polygon(0 32%, 62% 32%, 62% 0, 100% 50%, 62% 100%, 62% 68%, 0 68%);
+}
+.scene-swatch[data-kind="battle"] {
+  width: 0.7rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--signal);
+}
+.scene-swatch[data-kind="track"] {
+  height: 0;
+  border: 0;
+  border-top: 2px dotted var(--ink);
+  background: none;
+}
+.scene-swatch:is([data-kind="convoy"], [data-kind="path"], [data-kind="chain"]) {
+  height: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  border-top: 3px dashed var(--c);
+}
+.scene-swatch[data-kind="path"] {
+  border-top-width: 2px;
+}
+.scene-swatch[data-kind="chain"] {
+  border-top: 2px dotted var(--c);
+}
+.scene-swatch[data-kind="stream"] {
+  height: 0.4rem;
+  border: 0;
+  background: color-mix(in oklab, var(--c) 45%, transparent);
+}
+.scene-swatch:is([data-kind="sinking"], [data-kind="target"]) {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: none;
+  border: 1.5px solid var(--nm-ink);
+}
+.scene-swatch[data-kind="sinking"] {
+  background: radial-gradient(circle, var(--nm-ink) 0 1.5px, transparent 2px);
+}
+/* A naval scene's poster: the first phase's air cover, under the land. */
+.scene-poster-cover {
+  fill-opacity: 0.18;
+  stroke-width: 1.4px;
+}
+@media (min-width: 40rem) {
+  .scene-controls,
+  .scene-legend {
+    padding-inline: 2rem;
+  }
+}
+@media (min-width: 64rem) {
+  .scene-controls {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .scene-readout,
+  .scene-source {
+    grid-column: 2;
+  }
 }
 .battle-force {
   --c: var(--allied);
@@ -1465,6 +2082,33 @@ details[open] > summary + * {
 }
 .battle-map .nm-land {
   stroke-width: 1px;
+}
+/* A review's map as a zoomable stage (review-stage.tsx). The SVG scales by --k with a CSS
+   transform; names, dots and ticks shrink back about their own anchor (set inline), and strokes
+   divide by --k, so they keep their size on screen. */
+.review-stage {
+  --k: 1;
+  position: relative;
+  overflow: clip;
+}
+.review-stage > svg {
+  transform-origin: 0 0;
+}
+.review-stage :is(.battle-place, .battle-special, .battle-tick, .battle-move-label) {
+  scale: calc(1 / var(--k));
+}
+.review-stage .nm-land {
+  stroke-width: calc(1px / var(--k));
+}
+.review-stage .nm-grid {
+  stroke-width: calc(1px / var(--k));
+}
+/* The arrowheads are sized in stroke widths, so they shrink with the strokes. */
+.review-stage .battle-move-casing {
+  stroke-width: calc(9px / var(--k));
+}
+.review-stage .battle-move {
+  stroke-width: calc(5px / var(--k));
 }
 .battle-map .nm-grid {
   stroke-opacity: 0.2;
@@ -1548,6 +2192,19 @@ details[open] > summary + * {
 .battle-phase {
   transition: opacity 300ms;
 }
+.battle-hq-staff {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.4px;
+}
+.battle-hq-flag {
+  fill: var(--c);
+  stroke: var(--surface);
+  stroke-width: 1px;
+}
+.battle-hq-key {
+  --c: var(--ink);
+}
 .battle-phase[data-state="next"] {
   opacity: 0;
   pointer-events: none;
@@ -1587,4 +2244,606 @@ details[open] > summary + * {
   height: 0.8rem;
   background: var(--signal);
   clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+
+/* ---------------------------------------------------------------------------
+   The War room (components/war-room.tsx): the landing's battle, edge to edge.
+   Always dark. Small screens stack map, headline and combat log; from 64rem
+   the headline and the log sit on the map. In full screen they sit on it at
+   every size.
+   --------------------------------------------------------------------------- */
+.war-room {
+  position: relative;
+  background: var(--paper);
+  color: var(--ink);
+}
+.war-stage {
+  position: relative;
+  overflow: hidden;
+  scroll-margin-top: 4rem;
+  height: clamp(16rem, 72vw, 30rem);
+}
+.war-copy {
+  position: relative;
+  z-index: 4;
+  padding: 1.25rem 1.25rem 1.5rem;
+}
+.war-log {
+  position: relative;
+  z-index: 4;
+  margin: 0 1.25rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+}
+@media (min-width: 40rem) {
+  .war-copy {
+    padding-inline: 2rem;
+  }
+  .war-log {
+    margin-inline: 2rem;
+  }
+}
+@media (min-width: 64rem) {
+  .war-stage {
+    height: clamp(36rem, calc(100svh - 4rem), 54rem);
+  }
+}
+@media (min-width: 64rem) {
+  .war-room .war-copy {
+    position: absolute;
+    left: max(2rem, calc((100% - 80rem) / 2 + 2rem));
+    bottom: 2rem;
+    max-width: 38rem;
+    padding: 0;
+  }
+  .war-room .war-log {
+    position: absolute;
+    right: 1.5rem;
+    top: 1.5rem;
+    width: 23rem;
+    margin: 0;
+    background: color-mix(in oklab, var(--paper) 88%, transparent);
+    backdrop-filter: blur(6px);
+  }
+  /* A low scrim so the headline reads over the map without boxing it in. */
+  .war-stage::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 42%;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(to top, color-mix(in oklab, var(--paper) 82%, transparent), transparent);
+  }
+}
+.war-room[data-full] {
+  overflow: auto;
+}
+.war-room[data-full] .war-stage {
+  height: 100dvh;
+}
+.war-room[data-full] .war-copy {
+  position: absolute;
+  left: 1.25rem;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  padding: 0;
+  max-width: 38rem;
+}
+.war-room[data-full] .war-log {
+  position: absolute;
+  right: 1rem;
+  top: 1rem;
+  width: min(23rem, calc(100% - 2rem));
+  margin: 0;
+  background: color-mix(in oklab, var(--paper) 88%, transparent);
+}
+.war-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.war-tag-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 9999px;
+  background: var(--signal);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--signal) 25%, transparent);
+}
+.war-room[data-paused] .war-tag-dot {
+  background: var(--muted);
+  box-shadow: none;
+}
+.war-headline {
+  margin-top: 0.4rem;
+  max-width: 22ch;
+  font-size: clamp(2rem, 3.7vw, 3.3rem);
+  line-height: 0.98;
+  text-shadow: 0 1px 12px color-mix(in oklab, var(--paper) 70%, transparent);
+}
+/* Paused: everything on the map holds still, CSS effects included. */
+.war-room[data-paused] .war-stage *,
+.war-room[data-paused] .war-stage *::before,
+.war-room[data-paused] .war-stage *::after {
+  animation-play-state: paused !important;
+}
+
+/* One campaign's map. The War room crossfades between campaigns as it shuffles. */
+.war-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Not even focus or scroll-into-view may scroll the map inside its frame. */
+  overflow: clip;
+  isolation: isolate;
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+.war-scene[data-shown] {
+  opacity: 1;
+}
+.war-scene[inert] {
+  pointer-events: none;
+}
+
+/* "Explore this battle": a quiet way from the live map to that battle's own page. */
+.war-explore {
+  margin-left: 0.25rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.war-explore:hover {
+  color: var(--sea);
+}
+
+/* Combat log: the battle's own reports, time first, newest at the bottom. */
+.combat-log-lines {
+  padding: 0.55rem 0.8rem 0.65rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+.combat-log-line {
+  display: grid;
+  grid-template-columns: 2.7rem 0.45rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: baseline;
+  padding-block: 0.15rem;
+  color: color-mix(in oklab, var(--ink) 72%, transparent);
+}
+.combat-log-line:last-child {
+  color: var(--ink);
+}
+.combat-log-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.combat-log-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  align-self: center;
+}
+.combat-log-toggle {
+  border-radius: 3px;
+}
+
+/* ---------------------------------------------------------------------------
+   Labels for games and releases. Colour carries the state; the word is always there.
+   --------------------------------------------------------------------------- */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.45rem;
+  border-radius: 2px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.tag-released,
+.tag-release {
+  background: #33704a;
+  color: #fff;
+}
+.tag-early_access {
+  background: #d99a1e;
+  color: #1a1406;
+}
+.tag-in_development,
+.tag-devlog {
+  background: #2f5d6e;
+  color: #fff;
+}
+.tag-hotfix,
+.tag-retired {
+  background: #55636b;
+  color: #fff;
+}
+.tag-announced {
+  box-shadow: inset 0 0 0 1px var(--muted);
+  color: var(--ink);
+}
+
+/* Games strip under the War room: one ruled row, not a grid of cards. */
+.games-strip {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 40rem) {
+  .games-strip {
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+}
+.games-strip > li {
+  border-bottom: 1px solid var(--line);
+}
+@media (min-width: 40rem) {
+  .games-strip > li {
+    border-right: 1px solid var(--line);
+  }
+}
+.games-strip a {
+  display: block;
+  height: 100%;
+  padding: 1rem 1.25rem 1.1rem;
+}
+.games-strip a:hover {
+  background: var(--surface);
+}
+
+/* Version timeline (game pages): version and date down a ruled spine, the entry beside it. */
+.timeline > li {
+  display: grid;
+  gap: 0.35rem 1.5rem;
+  padding-bottom: 2rem;
+}
+@media (min-width: 40rem) {
+  .timeline > li {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+  .timeline-when {
+    text-align: right;
+    padding-right: 1.25rem;
+    border-right: 2px solid var(--line);
+    margin-bottom: -2rem;
+    padding-bottom: 2rem;
+  }
+}
+.timeline-when {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Screenshots: thumbnails in a row, a modal for the full picture. */
+.lightbox-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.lightbox-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+}
+.lightbox-thumb:hover {
+  border-color: var(--sea);
+}
+.lightbox-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-weight: 600;
+}
+.lightbox {
+  width: min(calc(100vw - 2rem), 1600px);
+  height: min(calc(100dvh - 2rem), 1000px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.lightbox::backdrop {
+  background: rgb(5 10 14 / 0.85);
+}
+.lightbox-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-size: 0.9rem;
+}
+.lightbox-btn:hover {
+  border-color: var(--sea);
+}
+
+/* Section headings on the public pages: a hairline above, no shouting. */
+.ruled {
+  border-top: 2px solid var(--ink);
+  padding-top: 0.6rem;
+}
+
+/* ===========================================================================
+   Task 6d: profiles, titles and dog tags. One block, added at the end.
+   ======================================================================== */
+
+/* Dog tags hang from their chain: a slight swing on hover, none under reduced motion. */
+.dog-tags {
+  margin: 0;
+  transform-origin: 50% 0;
+  transition: transform 600ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.dog-tags:hover {
+  transform: rotate(-2.5deg) translateY(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dog-tags,
+  .dog-tags:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* Profile banner: the member's picture, or the unit's colour with contour lines. */
+.profile-banner {
+  background-color: var(--banner, #2f5d6e);
+  background-image:
+    radial-gradient(ellipse at 20% 120%, rgb(0 0 0 / 0.35), transparent 60%),
+    repeating-radial-gradient(circle at 78% 30%, transparent 0 14px, rgb(255 255 255 / 0.07) 14px 15px);
+}
+
+/* Tabs on the service record: folder index tabs along the top edge of the sheet. */
+.record-tab {
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  padding: 0.45rem 1rem;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.72;
+}
+.record-tab:hover {
+  opacity: 1;
+}
+.record-tab[aria-current="page"] {
+  opacity: 1;
+  border-color: rgb(42 42 40 / 0.25);
+  background: rgb(255 255 255 / 0.35);
+}
+[data-theme="dark"] .record-tab[aria-current="page"] {
+  border-color: rgb(232 223 198 / 0.2);
+  background: rgb(255 255 255 / 0.05);
+}
+
+/* Staff actions menu: a <details> that opens without JavaScript. */
+.staff-menu > summary {
+  list-style: none;
+}
+.staff-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* ---- Social (Task 6e) ---- */
+/* Followers, posts, the feed, reactions, comments and reports. Posts sit on the page as a
+   ruled list (a hairline between them), not boxed cards. Colours come from currentColor where
+   the list also appears on the manila service record, so it reads on both surfaces. */
+
+.post-list {
+  border-top: 1px solid color-mix(in oklab, currentColor 18%, transparent);
+}
+.post-list > li,
+.post-list > .post {
+  border-bottom: 1px solid color-mix(in oklab, currentColor 18%, transparent);
+}
+.post {
+  padding: 1.25rem 0;
+}
+.post.is-removed {
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--alert);
+}
+.post-removed-note {
+  font-size: 0.9rem;
+  color: var(--alert);
+}
+.post-text {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+.post-link {
+  color: var(--sea);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.dossier .post-link {
+  color: inherit;
+}
+.post-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Images: one wide, two side by side, three in a row, four in a square. */
+.lightbox-thumbs.post-images {
+  max-width: 40rem;
+}
+.lightbox-thumbs.post-images-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lightbox-thumbs.post-images-2,
+.lightbox-thumbs.post-images-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.post-images-1 .lightbox-thumb {
+  aspect-ratio: 3 / 2;
+}
+.post-images-4 .lightbox-thumb {
+  aspect-ratio: 4 / 3;
+}
+
+/* Reactions: four toggle buttons with counts. Pressed reads as filled ink with a signal rule. */
+.post-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.reaction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid color-mix(in oklab, currentColor 22%, transparent);
+  border-radius: 2px;
+  font-size: 0.9rem;
+  color: inherit;
+  opacity: 0.85;
+  transition:
+    border-color 120ms,
+    background-color 120ms,
+    opacity 120ms;
+}
+button.reaction:hover {
+  opacity: 1;
+  border-color: color-mix(in oklab, currentColor 50%, transparent);
+}
+.reaction[aria-pressed="true"] {
+  opacity: 1;
+  border-color: currentColor;
+  background: color-mix(in oklab, var(--signal) 22%, transparent);
+  box-shadow: inset 0 -2px 0 var(--signal);
+  font-weight: 600;
+}
+/* While a reaction is on its way the buttons stay focusable (aria-disabled) but ignore clicks. */
+.reaction[aria-disabled="true"] {
+  cursor: progress;
+}
+.reaction.is-static {
+  border-color: transparent;
+  padding-left: 0;
+}
+
+/* Small text actions under a post or comment: Comment, Edit, Delete, Report, Remove. */
+.post-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: inherit;
+  opacity: 0.72;
+  text-underline-offset: 3px;
+}
+.post-action:hover:not(:disabled, [aria-disabled="true"]) {
+  opacity: 1;
+  text-decoration: underline;
+}
+.post-action:disabled,
+.post-action[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* A post or comment focused after its controls went away (removed, edited). */
+.post:focus-visible,
+.post-comment:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+/* Comments: indented under the post with a rule on the left, one level only. */
+.post-comments {
+  margin-top: 0.9rem;
+  margin-left: 0.25rem;
+  padding-left: 1rem;
+  border-left: 2px solid color-mix(in oklab, currentColor 15%, transparent);
+}
+.post-comment {
+  display: flex;
+  gap: 0.6rem;
+}
+.post-comment.is-removed {
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--alert);
+}
+
+/* The composer: a ruled block, not a card. */
+.post-composer {
+  padding: 1rem 0 1.1rem;
+  border-top: 2px solid currentColor;
+  border-bottom: 1px solid color-mix(in oklab, currentColor 18%, transparent);
+}
+
+/* Following / Everyone: two underlined tabs, as in the header. */
+.feed-tabs {
+  display: flex;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.feed-tab {
+  position: relative;
+  padding: 0.5rem 0.1rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.feed-tab:hover {
+  color: var(--ink);
+}
+.feed-tab[aria-current="page"] {
+  color: var(--ink);
+}
+.feed-tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--signal);
+}
+
+/* Report and removal dialogs. */
+.reason-dialog {
+  width: min(calc(100vw - 2rem), 30rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.45);
+}
+.reason-dialog::backdrop {
+  background: rgb(12 21 28 / 0.55);
+}
+
+/* Reports page: the reported text, quoted. */
+.report-quote {
+  padding-left: 0.85rem;
+  border-left: 3px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction,
+  .post-action {
+    transition: none;
+  }
 }

@@ -7,11 +7,30 @@ import { markNotificationsRead } from "@/lib/actions/account";
 import { BellIcon, CloseIcon, MenuIcon } from "./icons";
 import { cx } from "./ui";
 
-export type NavItem = { href: string; label: string };
+/** A header tab. `also`: other sections that live under this tab (Community holds the forums and players). */
+export type NavItem = { href: string; label: string; also?: string[] };
 
-function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(href + "/");
+/** Pages that open on the War room's dark surface: the landing page and the battles atlas and records. */
+const darkTop = (pathname: string) => pathname === "/" || pathname === "/battles" || pathname.startsWith("/battles/");
+
+/**
+ * The header element. On pages that open on the War room's dark surface it
+ * goes dark too, so it doesn't sit as a light bar over the dark map;
+ * everywhere else it follows the visitor's theme.
+ */
+export function HeaderShell({ className, children }: { className?: string; children: ReactNode }) {
+  const pathname = usePathname();
+  return (
+    <header className={className} data-theme={darkTop(pathname) ? "dark" : undefined}>
+      {children}
+    </header>
+  );
+}
+
+function isActive(pathname: string, item: NavItem) {
+  const under = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  if (item.href === "/") return pathname === "/";
+  return under(item.href) || (item.also ?? []).some(under);
 }
 
 export function NavLinks({ items, className }: { items: NavItem[]; className?: string }) {
@@ -19,16 +38,16 @@ export function NavLinks({ items, className }: { items: NavItem[]; className?: s
   return (
     <ul className={className}>
       {items.map((item) => {
-        const active = isActive(pathname, item.href);
+        const active = isActive(pathname, item);
         return (
           <li key={item.href}>
             <Link
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cx(
-                "relative block px-1 py-2 font-display text-[1.08rem] font-medium tracking-wide transition-colors",
+                "relative block rounded-[3px] px-1 py-2 text-[0.98rem] font-semibold transition-colors",
                 active ? "text-ink" : "text-muted hover:text-ink",
-                "after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full",
+                "after:absolute after:inset-x-1 after:-bottom-px after:h-0.5",
                 active ? "after:bg-signal" : "after:bg-transparent"
               )}
             >
@@ -86,7 +105,7 @@ export function Popover({
           setOpen((o) => !o);
           if (!open) onOpen?.();
         }}
-        className="flex items-center gap-2 rounded-md p-1.5 text-muted transition-colors hover:text-ink aria-expanded:text-ink"
+        className="flex items-center gap-2 rounded-[3px] p-1.5 text-muted transition-colors hover:text-ink aria-expanded:text-ink"
       >
         {button}
       </button>
@@ -172,13 +191,13 @@ export function MobileMenu({ items, children }: { items: NavItem[]; children?: R
   const pathname = usePathname();
   useEffect(() => setOpen(false), [pathname]);
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <button
         type="button"
         aria-label={open ? "Close menu" : "Open menu"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="rounded-md p-1.5 text-ink"
+        className="rounded-[3px] p-1.5 text-ink"
       >
         {open ? <CloseIcon size={22} /> : <MenuIcon size={22} />}
       </button>

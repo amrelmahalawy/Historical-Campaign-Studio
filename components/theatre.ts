@@ -1,9 +1,10 @@
 /**
  * A campaign played out on the home page map.
  *
- * Two sides (the first two faction markers on the map: data-name and
+ * The scene's two sides (`sides`, force ids from the catalogue, named and
+ * coloured by the first two faction markers on the map: data-name and
  * data-color) fight over the campaign's real objectives with the formations
- * and equipment that fought there (lib/campaigns.ts). Armour and infantry
+ * and equipment that fought there (lib/war/scenes). Armour and infantry
  * pick the nearest objective they don't hold, advance on it, engage enemies
  * in range, and capture it by holding it uncontested. Artillery batteries
  * shell whatever comes within reach. Losses are replaced: by landing craft
@@ -16,7 +17,11 @@
  * from each other on screen, and each warship keeps to its own stretch of the
  * fleet's line, so nothing piles up on top of anything else.
  */
-import { formatClock, projector, type Armour, type Campaign, type Fit, type Infantry, type LonLat, type Raid, type Side, type Train, type Vessel } from "@/lib/campaigns";
+import { formatClock, projector, type Armour, type Battery, type Campaign, type Fit, type ForceId, type Infantry, type LonLat, type Raid, type Train, type Vessel } from "@/lib/campaigns";
+import { activeAt, inRegion } from "@/lib/war/features";
+import { entryPoint } from "@/lib/war/map-items";
+import { fights } from "@/lib/war/forces";
+import { campaignDate } from "@/lib/war/layout";
 import { artillery, shellHit, smallArms, spark, tracers } from "./battle";
 import {
   ARTILLERY_INFO,
@@ -39,7 +44,9 @@ import {
 } from "./war-art";
 
 type P = { x: number; y: number };
-type SideInfo = { name: string; color: string };
+/** A force id of the scene's record. Units and craft belong to one of the scene's two sides. */
+type Side = ForceId;
+type SideInfo = { id: ForceId; name: string; color: string };
 
 export type PickInfo = {
   title: string;
@@ -51,7 +58,8 @@ export type PickInfo = {
   control?: number; // 0..1, first side's share of an objective
 };
 
-export type Report = { time: string; text: string; side: Side | null };
+/** `side` is the force id the report is about (whose action or success it is), or null. */
+export type Report = { time: string; text: string; side: ForceId | null };
 
 type Ground = {
   id: number;
@@ -116,6 +124,10 @@ type Plane = {
   struck: boolean;
   bombs: number;
   status: string;
+  /** The airfield it took off from and lands back on, when it flew from one on the map. */
+  home?: P;
+  homing?: boolean;
+  born: number;
 };
 
 /** Trains, supply trucks, raiding parties and enemy craft: things that run along a route rather than fight for objectives. */
@@ -174,7 +186,6 @@ function along(path: Path, d: number): P & { a: number } {
 
 const shortTruck = (name: string) => name.replace(/ (\d|truck|lorry|amphibious).*$/, "");
 
-const CAPS: Record<Side, { tank: number; inf: number }> = { 0: { tank: 3, inf: 4 }, 1: { tank: 4, inf: 4 } };
 const CAPTURE_RADIUS = 0.038;
 const ORD = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 
@@ -200,17 +211,39 @@ export function startTheatre(opts: {
   getFit: () => Fit;
   onReport: (r: Report) => void;
   onScore: (held: [number, number]) => void;
+  /** Pairs of force ids that fight each other; by default the scene's two sides. */
+  enemies?: [ForceId, ForceId][];
 }) {
   const { campaign: c, stage, ground, air, fx, getFit, onReport, onScore } = opts;
+  // The two sides: A is the first (the side the fleet supports), B the second.
+  const [A, B] = c.sides;
+  const war = { enemies: opts.enemies ?? [[A, B]] };
+  /** Whether two forces fight each other in this scene. */
+  const foe = (a: Side, b: Side) => fights(war, a, b);
+  /** The other contesting side: who gets the credit when one of `f`'s losses is reported. */
+  const other = (f: Side): Side => (f === A ? B : A);
+  const CAPS: Record<Side, { tank: number; inf: number }> = { [A]: { tank: 3, inf: 4 }, [B]: { tank: 4, inf: 4 } };
   const proj = projector(c);
   const at = (ll: LonLat): P => proj.project(ll);
+  // The historical features in place on the day the scene opens: supply
+  // trucks run from the real depots, and aircraft use the real airfields.
+  const features = activeAt(c.features ?? [], campaignDate(c));
+  const depotOf = (side: Side): P | null => {
+    const f = features.find((x) => x.id === c.supply?.[side]?.depot);
+    return f ? at(f.at) : null;
+  };
+  // Airfields near enough to the battle to fly from (within half the map's width of it).
+  const { lon0, lon1, lat0, lat1 } = c.bbox;
+  const flyable = { lon0: lon0 - (lon1 - lon0) / 2, lon1: lon1 + (lon1 - lon0) / 2, lat0: lat0 - (lat1 - lat0) / 2, lat1: lat1 + (lat1 - lat0) / 2 };
+  const airfields = (side: Side) => features.filter((f) => f.kind === "airfield" && !f.noSorties && f.force === side && inRegion(f.at, flyable));
   const art = { winter: c.terrain === "snow", desert: c.terrain === "desert" };
 
   const markers = [...stage.querySelectorAll<HTMLElement>("[data-target]")];
   const sides: [SideInfo, SideInfo] = [
-    { name: markers[0]?.dataset.name || "Allies", color: markers[0]?.dataset.color || "#3f6fa8" },
-    { name: markers[1]?.dataset.name || "Axis", color: markers[1]?.dataset.color || "#9c3328" }
+    { id: A, name: markers[0]?.dataset.name || "Allies", color: markers[0]?.dataset.color || "#3f6fa8" },
+    { id: B, name: markers[1]?.dataset.name || "Axis", color: markers[1]?.dataset.color || "#9c3328" }
   ];
+  const sideOf = (f: Side) => (f === A ? sides[0] : sides[1]);
 
   let stopped = false;
   let F = getFit();
@@ -219,7 +252,13 @@ export function startTheatre(opts: {
 
   /* -------------------------------------------------------- game clock */
   let minutes = 0;
-  const report = (text: string, side: Side | null) => onReport({ time: formatClock(c, minutes), text, side });
+  // Held by the visitor (the War room's pause button). Timers already set
+  // (ships, supply trucks) still fire while paused; their reports are dropped.
+  let paused = false;
+  const report = (text: string, side: Side | null) => {
+    if (paused) return;
+    onReport({ time: formatClock(c, minutes), text, side });
+  };
 
   /* ------------------------------------------------------- objectives */
   const objectives: Obj[] = c.towns
@@ -230,12 +269,12 @@ export function startTheatre(opts: {
       el.innerHTML = `<span class="objective-ring"></span><span class="objective-flag"></span>`;
       ground.appendChild(el);
       const p = at(t.at);
-      const owner: Side = t.held ?? 1;
-      return { id: t.id, name: t.name, x: p.x, y: p.y, control: owner === 0 ? 1 : 0, owner, el, contested: false };
+      const owner: Side = t.held ?? B;
+      return { id: t.id, name: t.name, x: p.x, y: p.y, control: owner === A ? 1 : 0, owner, el, contested: false };
     });
   const townsAt = c.towns.map((t) => ({ name: t.name, ...at(t.at) }));
   const nearestTown = (p: P) => townsAt.reduce((a, b) => (dist(p, b) < dist(p, a) ? b : a)).name;
-  const score = (): [number, number] => [objectives.filter((o) => o.owner === 0).length, objectives.filter((o) => o.owner === 1).length];
+  const score = (): [number, number] => [objectives.filter((o) => o.owner === A).length, objectives.filter((o) => o.owner === B).length];
   let lastScore = "";
   const pushScore = () => {
     const s = score();
@@ -259,7 +298,7 @@ export function startTheatre(opts: {
       side,
       x: p.x,
       y: p.y,
-      heading: side === 0 ? -Math.PI / 2 : Math.PI / 2,
+      heading: side === A ? -Math.PI / 2 : Math.PI / 2,
       el,
       turretAngle: 0,
       nextFire: performance.now() + rand(1500, 4000),
@@ -311,7 +350,7 @@ export function startTheatre(opts: {
     companies[choice.short] = (companies[choice.short] || 0) + 1;
     const el = document.createElement("div");
     el.className = "theatre-unit";
-    el.innerHTML = counterArt(choice.kind, sides[side].color, choice.short) + `<span class="squad">${"<i></i>".repeat(5)}</span>`;
+    el.innerHTML = counterArt(choice.kind, sideOf(side).color, choice.short) + `<span class="squad">${"<i></i>".repeat(5)}</span>`;
     const g: Ground = {
       ...base(side, p, el),
       kind: "inf",
@@ -331,7 +370,7 @@ export function startTheatre(opts: {
     return enter(g);
   }
 
-  function addBattery(side: Side, b: Campaign["artillery"][Side][number]) {
+  function addBattery(side: Side, b: Battery) {
     const info = ARTILLERY_INFO[b.model];
     // Drawn smaller than true scale beside the vehicles, so a battery reads as one symbol.
     const [svg, full] = gunArt(b.model, art);
@@ -385,10 +424,10 @@ export function startTheatre(opts: {
   for (const s of c.start) {
     const p = place(s.at);
     const jitter = { x: p.x + rand(-0.012, 0.012), y: p.y + rand(-0.01, 0.01) };
-    if (s.armour) addTank(s.side, jitter, s.armour);
-    else addInfantry(s.side, jitter, s.infantry);
+    if (s.armour) addTank(s.force, jitter, s.armour);
+    else addInfantry(s.force, jitter, s.infantry);
   }
-  for (const side of [0, 1] as const) for (const b of c.artillery[side]) addBattery(side, b);
+  for (const side of c.sides) for (const b of c.artillery[side] ?? []) addBattery(side, b);
 
   // The fleet lies in two staggered rows. Each ship keeps to its own stretch of
   // its row, and neighbours in the same row have stretches that only touch, so
@@ -476,7 +515,7 @@ export function startTheatre(opts: {
     const [svg, w] = vesselArt(v.model);
     const wake = info.submarine ? 16 : v.model === "torpedoboat" ? 34 : 26;
     const path = makePath(v.path.map(at));
-    const m = mover("vessel", v.side, [{ html: `<span class="wake" style="left:${-w / 2 - wake + 3}px;width:${wake}px"></span>${svg}`, len: w }], 0, {
+    const m = mover("vessel", v.force, [{ html: `<span class="wake" style="left:${-w / 2 - wake + 3}px;width:${wake}px"></span>${svg}`, len: w }], 0, {
       title: v.name,
       unit: v.cls,
       vessel: v,
@@ -488,7 +527,7 @@ export function startTheatre(opts: {
       status: info.submarine ? "Creeping in at periscope depth" : "Running in to attack the shipping"
     });
     m.el.toggleAttribute("data-submerged", !!info.submarine);
-    report(`${v.name} sighted off ${nearestTown(path.pts[0])}`, v.side);
+    report(`${v.name} sighted off ${nearestTown(path.pts[0])}`, v.force);
   }
 
   function spawnTrain(t: Train) {
@@ -498,7 +537,7 @@ export function startTheatre(opts: {
     const b = path.total * t.span[1];
     const forward = Math.random() < 0.5;
     const cars = trainArt(t.nation).map(([html, len]) => ({ html, len }));
-    const m = mover("train", t.side, cars, 1.5, {
+    const m = mover("train", t.force, cars, 1.5, {
       title: t.name,
       unit: t.unit,
       train: t,
@@ -519,7 +558,11 @@ export function startTheatre(opts: {
     if (!own.length) return;
     const worst = own.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a));
     const goal = worst.hp < worst.maxHp * 0.9 ? worst : pick(own);
-    const depot = at(sup.depot);
+    const source = depotOf(side);
+    if (!source) return;
+    // A depot off the map sends its trucks in from that side; none if their road never crosses the map.
+    const depot = entryPoint(source, goal, proj.box);
+    if (!depot) return;
     const [svg, w] = truckArt(sup.model, art);
     const name = shortTruck(TRUCK_INFO[sup.model].name);
     const m = mover("truck", side, [{ html: svg, len: w }], 0, {
@@ -546,9 +589,9 @@ export function startTheatre(opts: {
       const [svg, w] = jeepArt(r.jeep ?? "us", art);
       cars = [0, 1, 2].map(() => ({ html: svg, len: w }));
     } else {
-      cars = [{ html: `<div class="theatre-unit">${counterArt("inf", sides[r.side].color, r.short)}<span class="squad">${"<i></i>".repeat(5)}</span></div>`, len: 30, spin: false }];
+      cars = [{ html: `<div class="theatre-unit">${counterArt("inf", sideOf(r.force).color, r.short)}<span class="squad">${"<i></i>".repeat(5)}</span></div>`, len: 30, spin: false }];
     }
-    mover("raid", r.side, cars, 7, {
+    mover("raid", r.force, cars, 7, {
       title: r.name,
       unit: r.kind === "jeeps" ? "Raiding party in jeeps" : "Raiding party on foot",
       raid: r,
@@ -558,7 +601,7 @@ export function startTheatre(opts: {
       hp: 70,
       status: "Raiding behind the lines"
     });
-    report(r.start, r.side);
+    report(r.start, r.force);
   }
 
   function damageMover(m: Mover, amount: number, by: string) {
@@ -567,7 +610,7 @@ export function startTheatre(opts: {
     if (m.hp > 0) return;
     m.alive = false;
     const where = nearestTown(m);
-    const credit: Side = m.side === 0 ? 1 : 0;
+    const credit: Side = other(m.side);
     if (m.kind === "vessel") {
       if (m.submarine) report(`${m.title} forced deep and driven off${by ? ` by ${by}` : ""}`, credit);
       else {
@@ -600,7 +643,7 @@ export function startTheatre(opts: {
 
   /** Damage everything of the other side's that runs on a route within reach of a point. */
   function hitMovers(p: P, radius: number, side: Side, amount: number, by: string) {
-    for (const m of [...movers]) if (m.alive && m.side !== side && Math.min(...m.at.map((q) => dist(q, p)), dist(m, p)) < radius) damageMover(m, amount, by);
+    for (const m of [...movers]) if (m.alive && foe(m.side, side) && Math.min(...m.at.map((q) => dist(q, p)), dist(m, p)) < radius) damageMover(m, amount, by);
   }
 
   /** A torpedo's track running out from `from` to `to`; calls back when it gets there. */
@@ -646,13 +689,13 @@ export function startTheatre(opts: {
     });
   }
 
-  const nextTruck: Record<Side, number> = { 0: performance.now() + rand(6000, 12000), 1: performance.now() + rand(8000, 15000) };
+  const nextTruck: Record<Side, number> = { [A]: performance.now() + rand(6000, 12000), [B]: performance.now() + rand(8000, 15000) };
   let nextRaid = performance.now() + rand(22000, 34000);
   for (const v of c.navy ?? []) window.setTimeout(() => spawnVessel(v), rand(4000, 16000));
   for (const t of c.trains ?? []) window.setTimeout(() => spawnTrain(t), rand(1000, 7000));
 
   function updateMovers(now: number, dt: number) {
-    for (const side of [0, 1] as const) {
+    for (const side of c.sides) {
       if (now > nextTruck[side]) {
         nextTruck[side] = now + rand(14000, 24000);
         if (!movers.some((m) => m.kind === "truck" && m.side === side)) spawnTruck(side);
@@ -725,9 +768,9 @@ export function startTheatre(opts: {
           artillery(fx, px(end), shake());
           window.setTimeout(() => !stopped && shellHit(fx, px({ x: end.x + 0.01, y: end.y - 0.006 }), 46), 500);
           window.setTimeout(() => !stopped && shellHit(fx, px({ x: end.x - 0.008, y: end.y + 0.008 }), 40), 900);
-          hitMovers(end, 0.08, r.side, 90, r.name);
-          for (const u of units) if (u.alive && u.side !== r.side && dist(u, end) < 0.04) damage(u, 25, r.name);
-          report(r.done.replace("{town}", nearestTown(end)), r.side);
+          hitMovers(end, 0.08, r.force, 90, r.name);
+          for (const u of units) if (u.alive && foe(u.side, r.force) && dist(u, end) < 0.04) damage(u, 25, r.name);
+          report(r.done.replace("{town}", nearestTown(end)), r.force);
           removeMover(m, 2500);
         }
       }
@@ -736,8 +779,9 @@ export function startTheatre(opts: {
       // Craft attack the other side's shipping with torpedoes.
       if (m.kind === "vessel" && m.alive && now > m.nextFire) {
         const range = VESSEL_INFO[m.vessel!.model].range;
-        const enemyShips = m.side === 1 ? ships.filter((s) => dist(s, m) < range) : [];
-        const enemyCraft = movers.filter((o) => o.kind === "vessel" && o.alive && o.side !== m.side && dist(o, m) < range);
+        // The fleet sails with the first side.
+        const enemyShips = foe(m.side, A) ? ships.filter((s) => dist(s, m) < range) : [];
+        const enemyCraft = movers.filter((o) => o.kind === "vessel" && o.alive && foe(o.side, m.side) && dist(o, m) < range);
         if (enemyShips.length || enemyCraft.length) {
           m.nextFire = now + rand(14000, 22000);
           const ship = enemyShips.length && (!enemyCraft.length || Math.random() < 0.7) ? pick(enemyShips) : null;
@@ -763,7 +807,7 @@ export function startTheatre(opts: {
   }
 
   /* ----------------------------------------------------- reinforcements */
-  const pending = { 0: { tank: 0, inf: 0 }, 1: { tank: 0, inf: 0 } } as Record<Side, { tank: number; inf: number }>;
+  const pending: Record<Side, { tank: number; inf: number }> = { [A]: { tank: 0, inf: 0 }, [B]: { tank: 0, inf: 0 } };
   let nextReinforce = performance.now() + 6000;
 
   function landFromSea(side: Side, kind: "tank" | "inf") {
@@ -814,9 +858,9 @@ export function startTheatre(opts: {
     if (now < nextReinforce) return;
     nextReinforce = now + rand(4500, 7500);
     const [a, b] = score();
-    for (const side of [0, 1] as const) {
+    for (const side of c.sides) {
       // Whoever is losing ground gets a little more.
-      const lead = side === 0 ? b - a : a - b;
+      const lead = side === A ? b - a : a - b;
       const extra = lead >= 4 ? 2 : lead >= 2 ? 1 : 0;
       for (const kind of ["tank", "inf"] as const) {
         const have = units.filter((u) => u.side === side && u.kind === kind && u.alive).length + pending[side][kind];
@@ -843,7 +887,7 @@ export function startTheatre(opts: {
     if (target.hp > 0) return;
     target.alive = false;
     const where = nearestTown(target);
-    const credit: Side = target.side === 0 ? 1 : 0;
+    const credit: Side = other(target.side);
     if (target.kind !== "inf") {
       target.el.classList.add("wrecked");
       artillery(fx, px(target), null);
@@ -885,7 +929,7 @@ export function startTheatre(opts: {
     let best: Ground | null = null;
     let score = Infinity;
     for (const o of units) {
-      if (!o.alive || o.side === u.side) continue;
+      if (!o.alive || !foe(o.side, u.side)) continue;
       const d = dist(u, o);
       if (d > range) continue;
       // Armour looks for armour first; guns for whatever is moving on them.
@@ -962,7 +1006,7 @@ export function startTheatre(opts: {
         if (stopped) return;
         if (i < 2) artillery(fx, px(fall), i === 0 ? shake() : null);
         else shellHit(fx, px(fall), 44);
-        for (const o of units) if (o.alive && o.side !== u.side && dist(o, fall) < 0.026) damage(o, o.kind === "inf" ? info.damage : info.damage * 0.6, info.name.replace(/s$/, "") + " fire");
+        for (const o of units) if (o.alive && foe(o.side, u.side) && dist(o, fall) < 0.026) damage(o, o.kind === "inf" ? info.damage : info.damage * 0.6, info.name.replace(/s$/, "") + " fire");
       }, delay + (rockets ? 900 : 1500));
     }
     if (Math.random() < 0.3) report(`${u.title} of ${u.unit} fire on ${nearestTown(aim)}`, u.side);
@@ -975,7 +1019,7 @@ export function startTheatre(opts: {
     let best: Obj | null = null;
     let bestScore = Infinity;
     for (const o of objectives) {
-      const ours = o.owner === u.side && o.control === (u.side === 0 ? 1 : 0);
+      const ours = o.owner === u.side && o.control === (u.side === A ? 1 : 0);
       const threatened = o.contested || (o.owner === u.side && !ours);
       if (ours && !threatened) continue;
       const s = dist(u, o) * (threatened ? 0.55 : 1) * rand(0.9, 1.15);
@@ -997,30 +1041,35 @@ export function startTheatre(opts: {
   /* -------------------------------------------------------------- aircraft */
   let nextSortie = performance.now() + 5000;
   function sortie() {
-    const side: Side = Math.random() < (c.id === "kursk" ? 0.5 : 0.62) ? 0 : 1;
-    const enemies = units.filter((u) => u.alive && u.side !== side);
+    const side: Side = Math.random() < (c.id === "kursk" ? 0.5 : 0.62) ? A : B;
+    const enemies = units.filter((u) => u.alive && foe(u.side, side));
     const enemyObjs = objectives.filter((o) => o.owner !== side);
-    const bomber = side === 0 ? c.air.bomber : undefined;
+    const bomber = side === A ? c.air.bomber : undefined;
     const bomb = !!bomber && Math.random() < 0.35 && enemyObjs.length > 0;
-    const model: PlaneModel = bomb ? bomber! : pick(c.air[side]);
+    const model: PlaneModel = bomb ? bomber! : pick(c.air.by[side]);
     const info = PLANE_INFO[model];
     const mission: Plane["mission"] = bomb ? "bomb" : info.role === "attack" ? "attack" : "strafe";
-    const routes = movers.filter((m) => m.alive && m.side !== side && m.kind !== "raid");
+    const routes = movers.filter((m) => m.alive && foe(m.side, side) && m.kind !== "raid");
     const onRoute = !bomb && routes.length > 0 && Math.random() < 0.35 ? pick(routes) : null;
     const target: (P & { name?: string }) | null = bomb ? pick(enemyObjs) : onRoute ? { x: onRoute.x, y: onRoute.y } : enemies.length ? pick(enemies) : null;
     if (!target) return;
     const unit = c.air.units?.[model] ?? info.unit;
-    const dir = rand(0, Math.PI * 2);
+    // Most sorties fly from one of the side's airfields on or near the map, and land back on it; the rest come in from off the map.
+    const fields = airfields(side);
+    const field = fields.length && Math.random() < 0.6 ? pick(fields) : null;
+    const home = field ? at(field.at) : undefined;
+    const dir = home ? angleTo(home, target) : rand(0, Math.PI * 2);
     const count = bomb ? 3 : 2;
-    const reach = 1.1;
+    // A field right beside its target would leave a bomber no run-in to release on: at least 0.2 of the map's width.
+    const reach = home ? Math.max(0.2, dist(home, target)) : 1.1;
     const where = target.name ?? nearestTown(target);
     for (let i = 0; i < count; i++) {
-      // Vic formation: leader ahead, wingmen back and out to either side.
-      const back = i === 0 ? 0 : bomb ? 0.09 : 0.055;
-      const out = i === 0 ? 0 : (i % 2 ? 1 : -1) * (bomb ? 0.09 : 0.05);
+      // Vic formation: leader ahead, wingmen back and out to either side (off a runway, one behind the other).
+      const back = i === 0 ? 0 : home ? i * 0.012 : bomb ? 0.09 : 0.055;
+      const out = i === 0 || home ? 0 : (i % 2 ? 1 : -1) * (bomb ? 0.09 : 0.05);
       const sx = target.x - Math.cos(dir) * (reach + back) - Math.sin(dir) * out;
       const sy = target.y - Math.sin(dir) * (reach + back) + Math.cos(dir) * out;
-      const [svg] = planeArt(model, { stripes: c.id === "normandy" && side === 0, desert: c.terrain === "desert" });
+      const [svg] = planeArt(model, { stripes: c.id === "normandy" && side === A, desert: c.terrain === "desert" });
       const el = document.createElement("div");
       el.className = "theatre-plane";
       el.innerHTML = `<div class="plane-shadow">${svg}</div><div class="plane-body">${svg}</div>`;
@@ -1042,7 +1091,11 @@ export function startTheatre(opts: {
         target: { x: target.x + Math.sin(dir) * out * 0.4, y: target.y - Math.cos(dir) * out * 0.4 },
         struck: false,
         bombs: bomb ? 4 : mission === "attack" ? 1 : 0,
-        status: bomb ? `Bombing run on ${where}` : mission === "attack" ? `Ground-attack run near ${where}` : `Strafing run near ${where}`
+        status:
+          (bomb ? `Bombing run on ${where}` : mission === "attack" ? `Ground-attack run near ${where}` : `Strafing run near ${where}`) +
+          (field ? ` from ${field.label ?? field.name}` : ""),
+        home,
+        born: performance.now()
       });
     }
     if (bomb) report(`${info.name.split(" ")[0]}s of the ${unit} bomb ${where}`, side);
@@ -1058,7 +1111,8 @@ export function startTheatre(opts: {
       for (let j = i + 1; j < live.length; j++) {
         const a = live[i];
         const b = live[j];
-        const min = (a.size + b.size + 4) / F.s;
+        // Spacing in the map's own units at its unzoomed scale: zooming a record's map (record-theatre.tsx) never changes how units move.
+        const min = ((a.size + b.size + 4) * (Number(stage.dataset.zoom) || 1)) / F.s;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const d = Math.hypot(dx, dy);
@@ -1173,24 +1227,24 @@ export function startTheatre(opts: {
     for (const o of objectives) {
       let a = 0;
       let b = 0;
-      for (const u of units) if (u.alive && u.kind !== "gun" && dist(u, o) < CAPTURE_RADIUS) u.side === 0 ? a++ : b++;
+      for (const u of units) if (u.alive && u.kind !== "gun" && dist(u, o) < CAPTURE_RADIUS) u.side === A ? a++ : b++;
       o.contested = a > 0 && b > 0;
       const rate = 0.11 * dt;
       if (a && !b) o.control = Math.min(1, o.control + rate * Math.min(a, 2));
       else if (b && !a) o.control = Math.max(0, o.control - rate * Math.min(b, 2));
-      if (o.control >= 1 && o.owner !== 0) {
-        o.owner = 0;
-        report(`${sides[0].name} capture ${o.name}`, 0);
+      if (o.control >= 1 && o.owner !== A) {
+        o.owner = A;
+        report(`${sides[0].name} capture ${o.name}`, A);
         o.el.animate([{ scale: "1.6" }, { scale: "1" }], { duration: 600, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
-      } else if (o.control <= 0 && o.owner !== 1) {
-        o.owner = 1;
-        report(`${sides[1].name} capture ${o.name}`, 1);
+      } else if (o.control <= 0 && o.owner !== B) {
+        o.owner = B;
+        report(`${sides[1].name} capture ${o.name}`, B);
         o.el.animate([{ scale: "1.6" }, { scale: "1" }], { duration: 600, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
       }
       const p = px(o);
       o.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       o.el.style.setProperty("--ctl", `${(o.control * 360).toFixed(1)}deg`);
-      o.el.style.setProperty("--own", sides[o.owner].color);
+      o.el.style.setProperty("--own", sideOf(o.owner).color);
       o.el.style.setProperty("--a", sides[0].color);
       o.el.style.setProperty("--b", sides[1].color);
       o.el.toggleAttribute("data-contested", o.contested || (o.control > 0 && o.control < 1));
@@ -1225,7 +1279,7 @@ export function startTheatre(opts: {
       s.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) rotate(${fleetAngle.toFixed(3)}rad) scaleX(${s.dir})`;
       if (now > s.nextFire) {
         // Enemy craft close to the fleet come first.
-        const craft = movers.filter((m) => m.kind === "vessel" && m.alive && m.side === 1 && dist(m, s) < 0.4);
+        const craft = movers.filter((m) => m.kind === "vessel" && m.alive && foe(m.side, A) && dist(m, s) < 0.4);
         if (craft.length) {
           s.nextFire = now + rand(6000, 9000);
           const v = pick(craft);
@@ -1235,11 +1289,11 @@ export function startTheatre(opts: {
             shellHit(fx, px({ x: v.x + rand(-0.006, 0.006), y: v.y + rand(-0.006, 0.006) }), 36);
             if (Math.random() < 0.55) damageMover(v, 35, s.name);
           }, 900);
-          if (Math.random() < 0.3) report(`${s.name} engages ${v.title}`, 0);
+          if (Math.random() < 0.3) report(`${s.name} engages ${v.title}`, A);
           continue;
         }
         s.nextFire = now + rand(13000, 21000);
-        const targets = units.filter((u) => u.alive && u.side === 1 && dist(u, s) < 0.7);
+        const targets = units.filter((u) => u.alive && foe(u.side, A) && dist(u, s) < 0.7);
         if (!targets.length) continue;
         const t = pick(targets);
         const aim = { x: t.x + rand(-0.012, 0.012), y: t.y + rand(-0.012, 0.012) };
@@ -1249,9 +1303,9 @@ export function startTheatre(opts: {
         window.setTimeout(() => {
           if (stopped) return;
           artillery(fx, px(aim), shake());
-          for (const u of units) if (u.alive && u.side === 1 && dist(u, aim) < 0.03) damage(u, u.kind === "inf" ? 34 : 30, `naval gunfire from ${s.name}`);
+          for (const u of units) if (u.alive && foe(u.side, A) && dist(u, aim) < 0.03) damage(u, u.kind === "inf" ? 34 : 30, `naval gunfire from ${s.name}`);
         }, 1600);
-        if (Math.random() < 0.35) report(`${s.name} shells positions near ${nearestTown(aim)}`, 0);
+        if (Math.random() < 0.35) report(`${s.name} shells positions near ${nearestTown(aim)}`, A);
       }
     }
 
@@ -1296,7 +1350,7 @@ export function startTheatre(opts: {
         if (toTarget < 0.03) {
           pl.struck = true;
           const name = `${PLANE_INFO[pl.model].name}s`;
-          for (const u of units) if (u.alive && u.side !== pl.side && dist(u, pl.target) < 0.035) damage(u, u.kind === "inf" ? 30 : 22, name);
+          for (const u of units) if (u.alive && foe(u.side, pl.side) && dist(u, pl.target) < 0.035) damage(u, u.kind === "inf" ? 30 : 22, name);
           hitMovers(pl.target, 0.05, pl.side, 45, name);
           spark(fx, px(pl.target));
           if (pl.mission === "attack" && pl.bombs > 0) {
@@ -1306,7 +1360,7 @@ export function startTheatre(opts: {
             window.setTimeout(() => {
               if (stopped) return;
               artillery(fx, px(drop), shake());
-              for (const u of units) if (u.alive && u.side !== pl.side && dist(u, drop) < 0.03) damage(u, 34, name);
+              for (const u of units) if (u.alive && foe(u.side, pl.side) && dist(u, drop) < 0.03) damage(u, 34, name);
               hitMovers(drop, 0.045, pl.side, 60, name);
             }, 450);
           }
@@ -1322,13 +1376,32 @@ export function startTheatre(opts: {
           window.setTimeout(() => {
             if (stopped) return;
             artillery(fx, px(drop), shake());
-            for (const u of units) if (u.alive && u.side !== pl.side && dist(u, drop) < 0.035) damage(u, 40, "bombing");
+            for (const u of units) if (u.alive && foe(u.side, pl.side) && dist(u, drop) < 0.035) damage(u, 40, "bombing");
             hitMovers(drop, 0.045, pl.side, 60, "bombing");
           }, 700);
         }
       }
-      // Gone once it is well past the target and still heading away.
-      if (toTarget > 1.3 && dist(prev, pl.target) < toTarget) {
+      if (pl.home) {
+        // Back to its airfield once the run is done (or missed), then it lands.
+        const done = pl.mission === "bomb" ? pl.bombs === 0 : pl.struck;
+        const missed = toTarget > 0.5 && dist(prev, pl.target) < toTarget;
+        if (!pl.homing && toTarget > 0.12 && (done || missed)) {
+          pl.homing = true;
+          pl.status = `Returning to ${nearestTown(pl.home)}`;
+        }
+        if (pl.homing) {
+          const left = dist(pl, pl.home);
+          const sp = PLANE_INFO[pl.model].speed * (left < 0.12 ? 0.6 : 1);
+          pl.heading = turn(pl.heading, angleTo(pl, pl.home), dt * (left < 0.12 ? 6 : 1.4));
+          pl.vx = Math.cos(pl.heading) * sp;
+          pl.vy = Math.sin(pl.heading) * sp;
+          if (left < 0.012 || now - pl.born > 90000) {
+            pl.el.remove();
+            planes.splice(planes.indexOf(pl), 1);
+          }
+        }
+      } else if (toTarget > 1.3 && dist(prev, pl.target) < toTarget) {
+        // Gone once it is well past the target and still heading away.
         pl.el.remove();
         planes.splice(planes.indexOf(pl), 1);
       }
@@ -1346,11 +1419,11 @@ export function startTheatre(opts: {
   const loop = (now: number) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (visible && !document.hidden) update(now, dt);
+    if (visible && !paused && !document.hidden) update(now, dt);
     raf = requestAnimationFrame(loop);
   };
   raf = requestAnimationFrame(loop);
-  report(c.opening, 0);
+  report(c.opening, A);
   pushScore();
 
   /* ------------------------------------------------------------- hover */
@@ -1381,7 +1454,7 @@ export function startTheatre(opts: {
       const pl = near(planes, 26 / F.s);
       if (pl) {
         highlight(pl.el);
-        return { title: PLANE_INFO[pl.model].name, subtitle: pl.unit, side: sides[pl.side].name, color: sides[pl.side].color, status: pl.status };
+        return { title: PLANE_INFO[pl.model].name, subtitle: pl.unit, side: sideOf(pl.side).name, color: sideOf(pl.side).color, status: pl.status };
       }
       const u = near(units.filter((x) => x.alive));
       if (u) {
@@ -1389,8 +1462,8 @@ export function startTheatre(opts: {
         return {
           title: u.title,
           subtitle: u.kind === "inf" ? `${u.unit}, infantry` : u.unit,
-          side: sides[u.side].name,
-          color: sides[u.side].color,
+          side: sideOf(u.side).name,
+          color: sideOf(u.side).color,
           status: u.status,
           strength: Math.max(0, u.hp / u.maxHp)
         };
@@ -1412,8 +1485,8 @@ export function startTheatre(opts: {
         return {
           title: mv.title,
           subtitle: mv.unit,
-          side: sides[mv.side].name,
-          color: sides[mv.side].color,
+          side: sideOf(mv.side).name,
+          color: sideOf(mv.side).color,
           status: mv.status,
           strength: Math.max(0, mv.hp / mv.maxHp)
         };
@@ -1435,9 +1508,9 @@ export function startTheatre(opts: {
         return {
           title: o.name,
           subtitle: "Objective",
-          side: sides[o.owner].name,
-          color: sides[o.owner].color,
-          status: o.contested ? "Under attack" : changing ? "Changing hands" : `Held by ${sides[o.owner].name}`,
+          side: sideOf(o.owner).name,
+          color: sideOf(o.owner).color,
+          status: o.contested ? "Under attack" : changing ? "Changing hands" : `Held by ${sideOf(o.owner).name}`,
           control: o.control
         };
       }
@@ -1445,6 +1518,9 @@ export function startTheatre(opts: {
       return null;
     },
     sides,
+    setPaused(p: boolean) {
+      paused = p;
+    },
     stop() {
       stopped = true;
       cancelAnimationFrame(raf);

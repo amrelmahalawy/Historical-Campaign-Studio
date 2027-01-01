@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { one, query, transaction } from "@/lib/db";
 import { audit } from "@/lib/events";
 import { factionIdOf } from "@/lib/ranks";
+import { syncLater } from "@/lib/titles/sync";
 import { DEFAULT_PROFILE, applyDelta, isStatKey, levelFor, parseProfile, statOf, type GameProfile } from "./rules";
 
 /*
@@ -52,6 +53,8 @@ export async function saveProfile(
           [gameId, robloxUserId, body, expectedVersion]
         );
   if (!row) return { ok: false, current: await getProfile(gameId, robloxUserId) };
+  // Earned titles (game level, game stats) for the linked member, after the response.
+  syncLater([robloxUserId]);
 
   // Staff corrections are audited; routine saves from game servers are not (there are too many).
   if ("userId" in actor) {
@@ -120,11 +123,14 @@ async function applyOne(client: PoolClient, gameId: number, entry: BatchEntry): 
  */
 export async function applyBatch(gameId: number, entries: BatchEntry[]): Promise<Record<string, number>> {
   const merged = mergeEntries(entries);
-  return transaction(async (client) => {
-    const versions: Record<string, number> = {};
-    for (const entry of merged) versions[entry.robloxUserId] = await applyOne(client, gameId, entry);
-    return versions;
+  const versions = await transaction(async (client) => {
+    const out: Record<string, number> = {};
+    for (const entry of merged) out[entry.robloxUserId] = await applyOne(client, gameId, entry);
+    return out;
   });
+  // Committed: check earned titles for players linked to a site account, after the response.
+  syncLater(Object.keys(versions));
+  return versions;
 }
 
 export type LinkedMember = {

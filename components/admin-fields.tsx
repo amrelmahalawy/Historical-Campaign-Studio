@@ -1,3 +1,4 @@
+import { TAG_STYLES, TAG_STYLE_LABELS } from "@/lib/dogtags";
 import { GAME_STATUS } from "@/lib/games/labels";
 import type { Game } from "@/lib/games/data";
 import { ImageDrop } from "./image-drop";
@@ -61,6 +62,7 @@ type Unit = {
   roblox_group_url: string | null;
   banner_color: string;
   position: number;
+  tag_style?: string | null;
 };
 
 export function UnitFields({
@@ -115,6 +117,16 @@ export function UnitFields({
           <Input name="position" type="number" min={0} max={255} defaultValue={u?.position ?? 0} />
         </Field>
       </div>
+      <Field label="Dog tag style" hint="Members wear the style of the nearest unit above them that has one, or US if none does.">
+        <Select name="tagStyle" defaultValue={u?.tag_style ?? ""}>
+          <option value="">Same as the unit above</option>
+          {TAG_STYLES.map((s) => (
+            <option key={s} value={s}>
+              {TAG_STYLE_LABELS[s]}
+            </option>
+          ))}
+        </Select>
+      </Field>
       <Field label="Description" hint="Markdown" className="sm:col-span-2">
         <Textarea name="description" defaultValue={u?.description ?? ""} rows={5} />
       </Field>

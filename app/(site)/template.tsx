@@ -1,11 +1,4 @@
-import { ViewTransition } from "react";
-
-// Templates remount on every navigation, so each page gets an enter/exit
-// transition while the header and footer (in the layout) stay put.
+// Pages change without an entrance animation: the landing's battle is the site's one motion moment.
 export default function SiteTemplate({ children }: { children: React.ReactNode }) {
-  return (
-    <ViewTransition enter="page" exit="page" default="none">
-      <div>{children}</div>
-    </ViewTransition>
-  );
+  return children;
 }

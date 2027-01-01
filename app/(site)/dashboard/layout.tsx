@@ -36,7 +36,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
     { href: `/profile/${me.id}`, label: "Your service record", group: "Site" }
   ];
   return (
-    <div className="mx-auto grid max-w-7xl gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[13rem_1fr] lg:py-10">
+    <div className="console mx-auto grid max-w-7xl gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[13rem_1fr] lg:py-10">
       <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
         <PaletteButton />
         <DashNav sections={sections} />

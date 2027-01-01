@@ -8,6 +8,7 @@ import { fail, run, type ActionState } from "@/lib/action";
 import { one, query, transaction } from "@/lib/db";
 import { audit, notify, postWebhook } from "@/lib/events";
 import { PERMISSIONS } from "@/lib/permissions";
+import { TAG_STYLES } from "@/lib/dogtags";
 import { factionIdOf, rankForUnit } from "@/lib/ranks";
 import { returnTasksFromUnit } from "@/lib/tasks/reassign";
 import { refreshAll } from "@/lib/refresh";
@@ -41,7 +42,11 @@ const UnitInput = z.object({
   description: optionalText(4000).default(null),
   robloxGroupUrl: optionalSafeUrl.default(null),
   bannerColor: hexColor,
-  position
+  position,
+  tagStyle: z
+    .union([z.literal(""), z.enum(TAG_STYLES, { message: "Pick a dog tag style from the list." })])
+    .default("")
+    .transform((v) => (v === "" ? null : v))
 });
 
 export async function saveUnit(_prev: ActionState, fd: FormData) {
@@ -71,9 +76,11 @@ export async function saveUnit(_prev: ActionState, fd: FormData) {
       await transaction(async (tx) => {
         await tx.query(
           `UPDATE org_units SET parent_id = $1, name = $2, slug = $3, unit_type = $4, description = $5,
-             roblox_group_url = $6, banner_color = $7, position = $8 WHERE id = $9`,
-          [u.parentId, u.name, u.slug, u.unitType, u.description, u.robloxGroupUrl, u.bannerColor, u.position, u.id]
+             roblox_group_url = $6, banner_color = $7, position = $8, tag_style = $10 WHERE id = $9`,
+          [u.parentId, u.name, u.slug, u.unitType, u.description, u.robloxGroupUrl, u.bannerColor, u.position, u.id, u.tagStyle]
         );
+        // A unit's own medals point at the unit (medals.unit_id), so they move with it to the new faction,
+        // and awards already given stay on members' records. Nothing to do for them here.
         // Ranks belong to a faction's ladder: members of a unit that changes faction lose the old faction's ranks.
         if (oldFaction !== newFaction) {
           await tx.query(
@@ -87,21 +94,45 @@ export async function saveUnit(_prev: ActionState, fd: FormData) {
           );
         }
       });
-      await audit(me.id, "org.unit.update", "org_unit", u.id, { name: u.name, parent: u.parentId });
+      await audit(me.id, "org.unit.update", "org_unit", u.id, { name: u.name, parent: u.parentId, tagStyle: u.tagStyle ?? "inherit" });
       refreshAll();
       return "Unit saved.";
     }
 
     await requireParentRights(me, u.parentId);
     const row = await one<{ id: number }>(
-      `INSERT INTO org_units (parent_id, name, slug, unit_type, description, roblox_group_url, banner_color, position)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [u.parentId, u.name, u.slug, u.unitType, u.description, u.robloxGroupUrl, u.bannerColor, u.position]
+      `INSERT INTO org_units (parent_id, name, slug, unit_type, description, roblox_group_url, banner_color, position, tag_style)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [u.parentId, u.name, u.slug, u.unitType, u.description, u.robloxGroupUrl, u.bannerColor, u.position, u.tagStyle]
     );
-    await audit(me.id, "org.unit.create", "org_unit", row!.id, { name: u.name, parent: u.parentId });
+    await audit(me.id, "org.unit.create", "org_unit", row!.id, { name: u.name, parent: u.parentId, tagStyle: u.tagStyle ?? "inherit" });
     refreshAll();
     redirect(`/dashboard/factions/${row!.id}`);
   });
+}
+
+/**
+ * Medals belong to their unit (ON DELETE RESTRICT): they must be moved, or deleted if never
+ * awarded, before the unit (or any unit above it) can be deleted. Fails with the list if any.
+ */
+async function refuseIfOwnsMedals(unitId: number, unitName: string) {
+  const medals = await query<{ name: string; unit: string }>(
+    `WITH RECURSIVE sub AS (
+       SELECT id FROM org_units WHERE id = $1
+       UNION ALL
+       SELECT o.id FROM org_units o JOIN sub ON o.parent_id = sub.id
+     )
+     SELECT m.name, o.name AS unit FROM medals m JOIN org_units o ON o.id = m.unit_id
+     WHERE m.unit_id IN (SELECT id FROM sub) ORDER BY o.name, m.name`,
+    [unitId]
+  );
+  if (!medals.length) return;
+  const list = medals.slice(0, 3).map((m) => (m.unit === unitName ? m.name : `${m.name} (${m.unit})`)).join(", ");
+  const more = medals.length > 3 ? ` and ${medals.length - 3} more` : "";
+  fail(
+    `${unitName} can't be deleted while it or a unit inside it owns medals: ${list}${more}. ` +
+      "In Medals, move each one to another unit, or delete the ones never awarded, then try again."
+  );
 }
 
 export async function deleteUnit(_prev: ActionState, fd: FormData) {
@@ -111,11 +142,23 @@ export async function deleteUnit(_prev: ActionState, fd: FormData) {
     const unit = await one<{ parent_id: number | null; name: string }>("SELECT parent_id, name FROM org_units WHERE id = $1", [unitId]);
     if (!unit) fail("That unit no longer exists.");
     await requireParentRights(me, unit.parent_id);
-    const moved = await transaction(async (tx) => {
-      const moved = await returnTasksFromUnit(tx, unitId, me.id);
-      await tx.query("DELETE FROM org_units WHERE id = $1", [unitId]);
-      return moved;
-    });
+    await refuseIfOwnsMedals(unitId, unit.name);
+    let moved = 0;
+    try {
+      moved = await transaction(async (tx) => {
+        const moved = await returnTasksFromUnit(tx, unitId, me.id);
+        await tx.query("DELETE FROM org_units WHERE id = $1", [unitId]);
+        return moved;
+      });
+    } catch (e) {
+      // A medal created after the check above trips the RESTRICT foreign key: give the same message.
+      const err = e as { code?: string; constraint?: string } | null;
+      if ((err?.code === "23001" || err?.code === "23503") && err.constraint === "medals_unit_id_fkey") {
+        await refuseIfOwnsMedals(unitId, unit.name);
+        fail(`${unit.name} can't be deleted while it or a unit inside it owns medals. Move them in Medals, then try again.`);
+      }
+      throw e;
+    }
     await audit(me.id, "org.unit.delete", "org_unit", unitId, { name: unit.name, tasksReturned: moved });
     refreshAll();
     redirect("/dashboard/factions");

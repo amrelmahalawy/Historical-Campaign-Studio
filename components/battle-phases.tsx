@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { buttonClass, cx } from "./ui";
+
+/** The phase on show, for the map's features layer (review-stage.tsx). */
+export const PhaseContext = createContext(0);
 
 /**
  * The battle in phases beside its situation map. Choosing a phase draws that
@@ -20,7 +23,9 @@ export function BattlePhases({ phases, children }: { phases: { date: string; tit
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div ref={map}>{children}</div>
+      <div ref={map}>
+        <PhaseContext value={active}>{children}</PhaseContext>
+      </div>
       <div>
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted" aria-live="polite">

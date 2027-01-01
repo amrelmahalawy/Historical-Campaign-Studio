@@ -114,3 +114,17 @@ export async function flagshipGame(): Promise<Game | null> {
   const games = (await listGames()).filter((g) => g.roblox_url);
   return games.find((g) => g.status === "released") ?? games.find((g) => g.status === "early_access") ?? null;
 }
+
+export type RecentEntry = ReleaseWithMedia & { game: Pick<Game, "id" | "title" | "slug" | "status"> };
+
+/** The newest published entries across every game that isn't retired, newest first. */
+export async function recentReleases(limit: number): Promise<RecentEntry[]> {
+  const games = (await listGames()).filter((g) => g.status !== "retired");
+  const perGame = await Promise.all(
+    games.map(async (g) => (await timeline(g.id)).slice(0, limit).map((r) => ({ ...r, game: { id: g.id, title: g.title, slug: g.slug, status: g.status } })))
+  );
+  return perGame
+    .flat()
+    .sort((a, b) => b.published_at!.getTime() - a.published_at!.getTime())
+    .slice(0, limit);
+}

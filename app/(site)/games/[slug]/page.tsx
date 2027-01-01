@@ -1,90 +1,115 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { ViewTransition } from "react";
-import { Reveal } from "@/components/motion";
 import { notFound } from "next/navigation";
-import { Embers, Smoke, WEAPONS } from "@/components/arms";
-import { Contours } from "@/components/contours";
+import { KindTag, StatusTag, playersLine, versionLabel } from "@/components/game-tags";
 import { PlayIcon } from "@/components/icons";
+import { Lightbox } from "@/components/lightbox";
 import { Markdown } from "@/components/markdown";
 import { ButtonLink, buttonClass, formatDate } from "@/components/ui";
 import { can, getCurrentUser } from "@/lib/auth";
-import { gameBySlug, listGames, timeline } from "@/lib/games/data";
+import { plainSummary } from "@/lib/community";
+import { gameBySlug, listGames, timeline, type Game } from "@/lib/games/data";
+import { publicPlayerCount } from "@/lib/games/players";
+import { publicUrl } from "@/lib/media/store";
 import { PERMISSIONS } from "@/lib/permissions";
 
-const load = gameBySlug;
-
 export async function generateMetadata({ params }: PageProps<"/games/[slug]">): Promise<Metadata> {
-  const g = await load((await params).slug);
-  return { title: g?.title || "Game" };
+  const g = await gameBySlug((await params).slug);
+  return { title: g?.title || "Game", description: g?.description ? plainSummary(g.description, 160) : undefined };
+}
+
+/** The era line under a game's title ("North Africa 1941–42"): the description's first line, when it is that short. */
+function eraLine(g: Game): string | null {
+  const first = g.description?.split("\n").find((l) => l.trim())?.replace(/[#*_>`]/g, "").trim();
+  return first && first.length <= 48 ? first : null;
 }
 
 export default async function GamePage({ params }: PageProps<"/games/[slug]">) {
-  const game = await load((await params).slug);
+  const game = await gameBySlug((await params).slug);
   if (!game) notFound();
-  const Weapon = WEAPONS[game.id % WEAPONS.length];
-  const [me, news, games] = await Promise.all([getCurrentUser(), timeline(game.id), listGames()]);
-  const others = games.filter((g) => g.id !== game.id);
+  const [me, entries, games, players] = await Promise.all([getCurrentUser(), timeline(game.id), listGames(), publicPlayerCount(game.id)]);
+  const others = games.filter((g) => g.id !== game.id && g.status !== "retired");
+  const era = eraLine(game);
+  const latest = entries.find((e) => e.version) ?? null;
+  const playing = playersLine(players);
+  const shots = (e: (typeof entries)[number]) =>
+    e.media.map((m, i) => ({ src: publicUrl(m.key), width: m.width, height: m.height, alt: `${e.title}, screenshot ${i + 1}` }));
 
   return (
-    <div data-theme="dark" className="-mb-24 bg-night pb-24 text-ink">
-      {/* Launcher hero: key art area with the play button front and centre. */}
-      <ViewTransition name={`game-art-${game.id}`} share="morph" default="none">
-      <section className="relative overflow-hidden" style={{ background: `linear-gradient(120deg, ${game.banner_color} 0%, #0c151c 70%)` }}>
-        <Contours animated seed={game.id * 13} hills={[[1050, 260, 10], [420, 520, 7]]} strokeOpacity={0.45} className="absolute inset-0 h-full w-full [--contour:#ffffff40]" />
-        <Smoke />
-        <Weapon className="weapon-in weapon-sheen pointer-events-none absolute -right-10 top-1/2 hidden w-[min(46rem,55vw)] -translate-y-1/2 text-white opacity-[0.09] md:block" />
-        <Embers seed={game.id} count={22} />
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-night to-transparent" />
-        <div className="hero-copy relative mx-auto max-w-7xl px-5 pb-12 pt-20 sm:px-8 sm:pt-28">
-          <Link href="/games" className="text-sm text-white/70 hover:text-white">
-            Library
-          </Link>
-          <h1 className="mt-2 max-w-3xl text-6xl font-semibold text-white sm:text-7xl">{game.title}</h1>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            {game.roblox_url ? (
-              <a href={game.roblox_url} target="_blank" rel="noreferrer noopener" className={`${buttonClass("signal", "lg")} play-glow px-8 text-lg`}>
-                <PlayIcon size={16} /> Play on Roblox
-              </a>
-            ) : (
-              <span className="rounded-md border border-white/15 px-5 py-3 text-white/80">Not released yet</span>
-            )}
+    <>
+      <section data-theme="dark" className="relative overflow-hidden bg-paper text-ink">
+        <div className="absolute inset-0" style={{ background: game.banner_color }} aria-hidden>
+          {game.banner && (
+            <Image
+              src={publicUrl(game.banner.key)}
+              alt=""
+              width={game.banner.width}
+              height={game.banner.height}
+              sizes="100vw"
+              preload
+              className="h-full w-full object-cover"
+            />
+          )}
+        </div>
+        <div className="absolute inset-0 bg-gradient-to-t from-paper via-paper/70 to-paper/10" aria-hidden />
+        <div className="relative mx-auto flex min-h-[18rem] max-w-6xl flex-wrap items-end justify-between gap-6 px-5 pb-8 pt-24 sm:min-h-[22rem] sm:px-8">
+          <div className="min-w-0">
+            <Link href="/games" className="text-sm text-muted hover:text-ink">
+              Games
+            </Link>
+            <div className="mt-3">
+              <StatusTag status={game.status} />
+            </div>
+            <h1 className="mt-2 text-5xl leading-none sm:text-6xl">{game.title}</h1>
+            <p className="mt-2 text-muted">{[era, latest && versionLabel(latest)].filter(Boolean).join(" · ") || "No version released yet"}</p>
+            {playing && <p className="mt-0.5 text-sm text-muted">{playing}</p>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             {can(me, PERMISSIONS.GAMES_MANAGE) && (
-              <ButtonLink href={`/dashboard/games/${game.id}`} variant="ghost" className="text-white/70 hover:text-white">
+              <ButtonLink href={`/dashboard/games/${game.id}`} variant="ghost">
                 Manage game
               </ButtonLink>
+            )}
+            {game.roblox_url ? (
+              <a href={game.roblox_url} target="_blank" rel="noreferrer noopener" className={buttonClass("signal", "lg")}>
+                <PlayIcon size={15} /> Play on Roblox<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            ) : (
+              <span className="rounded-[3px] border border-line px-4 py-2.5 text-muted">Not playable yet</span>
             )}
           </div>
         </div>
       </section>
-      </ViewTransition>
 
-      <div className="mx-auto grid max-w-7xl gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[1fr_20rem]">
-        <section aria-labelledby="notes">
-          <h2 id="notes" className="text-3xl">
-            Patch notes and news
+      <div className="mx-auto grid max-w-6xl gap-12 px-5 py-12 sm:px-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <section aria-labelledby="versions">
+          <h2 id="versions" className="ruled text-3xl">
+            Version history
           </h2>
-          {news.length === 0 ? (
-            <p className="mt-4 text-muted">No updates posted yet.</p>
+          {entries.length === 0 ? (
+            <p className="mt-4 text-muted">No updates yet.</p>
           ) : (
-            <ol className="mt-6 space-y-4">
-              {news.slice(0, 30).map((n, i) => (
-                <Reveal as="li" key={n.id} delay={Math.min(i, 5) * 60} className="scroll-mt-24 rounded-lg border border-white/8 bg-night-2 transition-colors hover:border-white/15">
-                  <span id={`news-${n.id}`} className="block scroll-mt-24" />
-                  <details open={i === 0} className="group">
-                    <summary className="flex cursor-pointer list-none items-baseline gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
-                      <time className="shrink-0 font-record text-sm text-muted">{formatDate(n.published_at!)}</time>
-                      <span className="flex-1 font-display text-xl">{n.title}</span>
-                      <span className="text-muted transition-transform group-open:rotate-45" aria-hidden>
-                        +
-                      </span>
-                    </summary>
-                    <div className="border-t border-white/8 px-5 pb-5 pt-4">
-                      <Markdown source={n.body} />
-                      {n.author && <p className="mt-4 text-sm text-muted">Posted by {n.author}</p>}
-                    </div>
-                  </details>
-                </Reveal>
+            <ol className="timeline mt-6">
+              {entries.map((e) => (
+                <li key={e.id}>
+                  <div className="timeline-when">
+                    <span className="block font-semibold">{versionLabel(e)}</span>
+                    <time dateTime={e.published_at!.toISOString()} className="block text-sm text-muted">
+                      {formatDate(e.published_at)}
+                    </time>
+                  </div>
+                  <div className="min-w-0">
+                    <KindTag kind={e.kind} />
+                    <h3 className="mt-1.5 text-2xl leading-tight">
+                      <Link href={`/games/${game.slug}/${e.slug}`} className="hover:text-sea">
+                        {e.title}
+                      </Link>
+                    </h3>
+                    {plainSummary(e.body) && <p className="mt-1 line-clamp-3 text-muted">{plainSummary(e.body, 240)}</p>}
+                    {e.media.length > 0 && <Lightbox shots={shots(e)} show={3} className="mt-3 max-w-xl" />}
+                  </div>
+                </li>
               ))}
             </ol>
           )}
@@ -92,20 +117,24 @@ export default async function GamePage({ params }: PageProps<"/games/[slug]">) {
 
         <aside className="space-y-10">
           {game.description && (
-            <section>
-              <h2 className="text-2xl">About</h2>
+            <section aria-labelledby="about">
+              <h2 id="about" className="ruled text-2xl">
+                About
+              </h2>
               <Markdown source={game.description} className="mt-3 text-[0.98rem] text-muted" />
             </section>
           )}
           {others.length > 0 && (
-            <section>
-              <h2 className="text-2xl">Also in the library</h2>
-              <ul className="mt-3 space-y-2">
+            <section aria-labelledby="other-games">
+              <h2 id="other-games" className="ruled text-2xl">
+                Other games
+              </h2>
+              <ul className="mt-2 divide-y divide-line">
                 {others.map((o) => (
                   <li key={o.slug}>
-                    <Link href={`/games/${o.slug}`} className="flex items-center gap-3 rounded-md border border-white/8 px-3 py-2.5 hover:border-white/25">
-                      <span className="h-8 w-1.5 rounded-full" style={{ background: o.banner_color }} />
-                      {o.title}
+                    <Link href={`/games/${o.slug}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-sea">
+                      <span className="min-w-0 truncate font-medium">{o.title}</span>
+                      <StatusTag status={o.status} />
                     </Link>
                   </li>
                 ))}
@@ -114,6 +143,6 @@ export default async function GamePage({ params }: PageProps<"/games/[slug]">) {
           )}
         </aside>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_cache } from "next/cache";
 import { one, query } from "@/lib/db";
 
 /*
@@ -36,4 +37,14 @@ export async function playerCount(gameId: number): Promise<{ live: number; weekP
     [gameId]
   );
   return { live: row?.live ?? 0, weekPeak: row?.week_peak ?? 0 };
+}
+
+const cachedPlayerCount = unstable_cache((gameId: number) => playerCount(gameId), ["games:players"], {
+  revalidate: 60,
+  tags: ["game-players"]
+});
+
+/** playerCount for public pages: cached for a minute, so a busy landing page doesn't query on every visit. */
+export async function publicPlayerCount(gameId: number): Promise<{ live: number; weekPeak: number }> {
+  return cachedPlayerCount(gameId);
 }

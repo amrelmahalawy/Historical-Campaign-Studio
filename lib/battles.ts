@@ -8,7 +8,10 @@
  *
  * Side 0 is always the Allies, side 1 the Axis.
  */
-import type { CampaignId, LonLat, Side } from "./campaigns";
+import type { CampaignId, LonLat } from "./campaigns";
+
+/** A review's own sides for its situation map: 0 the Allies, 1 the Axis. */
+export type Side = 0 | 1;
 
 export type Theatre = "Western Europe" | "Eastern Front" | "North Africa and the Mediterranean" | "Pacific";
 
@@ -24,7 +27,14 @@ export type Force = {
 
 export type Move = { side: Side; path: LonLat[]; label?: string };
 
-export type Phase = { date: string; title: string; text: string; moves: Move[] };
+export type Phase = {
+  date: string;
+  /** The phase's first day (ISO), on the five reviews linked to a battle scene: their maps show the HQs in place that day. */
+  on?: string;
+  title: string;
+  text: string;
+  moves: Move[];
+};
 
 export type Battle = {
   id: string;
@@ -527,6 +537,7 @@ export const BATTLES: Battle[] = [
     phases: [
       {
         date: "23 – 24 October",
+        on: "1942-10-23",
         title: "Lightfoot",
         text: "The barrage opens at 21:40. Infantry and engineers clear two corridors through the minefields toward Kidney and Miteiriya ridges; the armour struggles to get through.",
         moves: [
@@ -536,6 +547,7 @@ export const BATTLES: Battle[] = [
       },
       {
         date: "25 October – 1 November",
+        on: "1942-10-25",
         title: "The dogfight",
         text: "Montgomery shifts the weight north. Australians push toward the coast; at Outpost Snipe a rifle battalion with anti-tank guns breaks up counter-attacks. Rommel uses up his armour and fuel.",
         moves: [
@@ -545,6 +557,7 @@ export const BATTLES: Battle[] = [
       },
       {
         date: "2 – 4 November",
+        on: "1942-11-02",
         title: "Supercharge and break-out",
         text: "A new thrust south of the coast breaks the line at Tel el Aqqaqir. Rommel orders a retreat, briefly countermanded by Hitler, and the Axis army streams west.",
         moves: [
@@ -607,6 +620,7 @@ export const BATTLES: Battle[] = [
     phases: [
       {
         date: "5 – 11 July",
+        on: "1943-07-05",
         title: "Citadel",
         text: "Model's 9th Army attacks from the north toward Ponyri and Olkhovatka and gains a few miles. In the south Hoth's panzers break deeper, toward Oboyan and Prokhorovka.",
         moves: [
@@ -616,6 +630,7 @@ export const BATTLES: Battle[] = [
       },
       {
         date: "12 July",
+        on: "1943-07-12",
         title: "Prokhorovka",
         text: "The 5th Guards Tank Army counter-attacks the II SS Panzer Corps head-on. Soviet tank losses are heavy, but the German advance is stopped. The same day Operation Kutuzov strikes the Orel salient.",
         moves: [
@@ -625,6 +640,7 @@ export const BATTLES: Battle[] = [
       },
       {
         date: "13 July – 23 August",
+        on: "1943-07-13",
         title: "Counter-offensives",
         text: "Hitler calls off Citadel after the Allied landing in Sicily. Orel falls on 5 August; Operation Rumyantsev takes Belgorod the same day and Kharkov on 23 August.",
         moves: [{ side: 0, path: [[36.6, 51.0], [36.55, 50.6], [36.25, 50.05]], label: "Operation Rumyantsev" }]
@@ -763,6 +779,7 @@ export const BATTLES: Battle[] = [
     phases: [
       {
         date: "6 June",
+        on: "1944-06-06",
         title: "D-Day",
         text: "Airborne troops land on the flanks in the night. At dawn the assault waves hit Utah, Omaha, Gold, Juno and Sword. Omaha is nearly lost; elsewhere the troops get several miles inland.",
         moves: [
@@ -773,6 +790,7 @@ export const BATTLES: Battle[] = [
       },
       {
         date: "7 June – 24 July",
+        on: "1944-06-07",
         title: "Bocage and Caen",
         text: "Cherbourg falls on 27 June. Around Caen, British and Canadian attacks (Epsom, Charnwood, Goodwood) draw in most of the German armour.",
         moves: [
@@ -782,6 +800,7 @@ export const BATTLES: Battle[] = [
       },
       {
         date: "25 July – 21 August",
+        on: "1944-07-25",
         title: "Cobra and Falaise",
         text: "Behind a carpet of bombs west of Saint-Lô, the Americans break through and race south past Avranches. Hitler's counter-attack at Mortain fails, and the pocket at Falaise closes at Chambois.",
         moves: [
@@ -998,6 +1017,7 @@ export const BATTLES: Battle[] = [
     phases: [
       {
         date: "16 – 19 December",
+        on: "1944-12-16",
         title: "The breakthrough",
         text: "The attack falls on four US divisions. Kampfgruppe Peiper races for the Meuse bridges; the 99th and 2nd Divisions hold the Elsenborn ridge.",
         moves: [
@@ -1007,6 +1027,7 @@ export const BATTLES: Battle[] = [
       },
       {
         date: "20 – 26 December",
+        on: "1944-12-20",
         title: "Bastogne",
         text: "Bastogne is surrounded. Asked to surrender, McAuliffe answers \"Nuts!\". German spearheads come within sight of the Meuse near Dinant on the 24th; the 4th Armored Division breaks through to Bastogne on the 26th.",
         moves: [
@@ -1016,6 +1037,7 @@ export const BATTLES: Battle[] = [
       },
       {
         date: "January",
+        on: "1945-01-03",
         title: "Reducing the Bulge",
         text: "First and Third Armies attack from north and south and meet at Houffalize on 16 January. By 25 January the line is back where it started.",
         moves: [
@@ -1078,18 +1100,21 @@ export const BATTLES: Battle[] = [
     phases: [
       {
         date: "19 February",
+        on: "1945-02-19",
         title: "The landing",
         text: "Marines of the 4th and 5th Divisions land on the south-east beaches. The defenders hold fire until the beaches are crowded.",
         moves: [{ side: 0, path: [[141.33, 24.745], [141.31, 24.758]], label: "4th and 5th Marine Divisions" }]
       },
       {
         date: "23 February",
+        on: "1945-02-23",
         title: "Suribachi",
         text: "The 28th Marines reach the summit of Mount Suribachi. The second, larger flag raised there is photographed by Joe Rosenthal.",
         moves: [{ side: 0, path: [[141.298, 24.756], [141.289, 24.751]], label: "28th Marines" }]
       },
       {
         date: "24 February – 26 March",
+        on: "1945-02-24",
         title: "The northern plateau",
         text: "Hill 382, the Amphitheater and Turkey Knob, the Meat Grinder, cost thousands of casualties. The last Japanese attack comes near the western beaches on 26 March.",
         moves: [

@@ -41,7 +41,7 @@ export type RateWindow = { start: number; count: number };
 export function allow(
   window: RateWindow | undefined,
   now: number,
-  limit = 120,
+  limit: number,
   windowMs = 60_000
 ): { ok: boolean; window: RateWindow; retryAfterSec: number } {
   if (!window || now - window.start >= windowMs || now < window.start) {

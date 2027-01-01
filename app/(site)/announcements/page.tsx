@@ -35,11 +35,11 @@ export default async function AnnouncementsPage() {
       ) : (
         <ol className="mt-10 space-y-10">
           {items.map((a) => (
-            <li key={a.id} className="border-t-2 border-ink pt-4">
-              <p className="flex items-center gap-2 font-record text-sm text-muted">
+            <li key={a.id} id={`announcement-${a.id}`} className="scroll-mt-24 border-t-2 border-ink pt-4">
+              <p className="flex items-center gap-2 text-sm text-muted">
                 {a.pinned && <PinIcon size={15} className="text-signal" aria-label="Pinned" />}
                 {formatDate(a.created_at)}
-                {a.author && `, ${a.author}`}
+                {a.author && ` · ${a.author}`}
               </p>
               <h2 className="mt-1 text-3xl">{a.title}</h2>
               <Markdown source={a.body} className="mt-3" />

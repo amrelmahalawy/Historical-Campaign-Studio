@@ -1,0 +1,331 @@
+/*
+  Historical features for the Kursk battle scene (lib/war/scenes/kursk-1943.ts; moved from eastern-front in Task 8b) (spec §6): front, army and air corps HQs, Luftwaffe airfields, depots, the Prokhorovka railway station, Hill 252.2 and the towns of the southern face, with a few on the northern face.
+  Every position carries its source. Features left out for lack of a source are listed in the Task 8 report.
+*/
+import type { MapFeature } from "../../types";
+
+export const FEATURES: MapFeature[] = [
+  /* ------------------------------------------------ Soviet HQs */
+  {
+    id: "voronezh-front-hq-kirovsky",
+    kind: "army_hq",
+    force: "soviet-union",
+    name: "Voronezh Front command post (Vatutin), in a wooded ravine at Kirovsky near Rzhava station",
+    label: "Voronezh Front HQ",
+    unit: "Voronezh Front",
+    at: [36.7022, 51.2892],
+    from: "1943-05-20",
+    to: "1943-08-01",
+    source:
+      "Zhurakhov, 'Shtab Vatutina', BelPressa (Belgorod, 12 July 2018): front HQ at Kirovsky by Rzhava station 20 May to 1 Aug 1943; Kursk Regional Scientific Library, memorial guide (kurskonb.ru); museum 'Command post of the Voronezh Front' (Rambler News); position: Kirovsky, Pristensky district (ru.wikipedia coordinates)",
+  },
+  {
+    id: "central-front-hq-svoboda",
+    kind: "army_hq",
+    force: "soviet-union",
+    name: "Central Front command post (Rokossovsky), Svoboda",
+    label: "Central Front HQ",
+    unit: "Central Front",
+    at: [36.305, 51.9692],
+    from: "1943-04",
+    to: "1943-08",
+    source:
+      "ru.wikipedia, Svoboda (Zolotukhinsky district): Central Front command post there from April 1943, now the museum 'KP Tsentralnogo fronta' (opened 1975); position: Svoboda (ru.wikipedia coordinates)",
+  },
+  {
+    id: "1-tank-army-kp-zorinskie-dvory",
+    kind: "army_hq",
+    force: "soviet-union",
+    name: "1st Tank Army command post (Katukov), near Zorinskie Dvory",
+    label: "1st Tank Army HQ",
+    unit: "1st Tank Army",
+    at: [36.3036, 51.076],
+    from: "1943-07-05",
+    to: "1943-07-15",
+    source:
+      "Katukov, Na ostrie glavnogo udara (Voenizdat 1974), pp. 213-215: CP moved on the evening of 5 July to near Zorinskie Dvory, army withdrawn 15-16 July; position: Zorinskie Dvory (ru.wikipedia coordinates)",
+  },
+  {
+    id: "6-gds-army-hq-kochetovka",
+    kind: "army_hq",
+    force: "soviet-union",
+    name: "6th Guards Army HQ (Chistyakov), Kochetovka",
+    label: "6th Gds Army HQ",
+    unit: "6th Guards Army",
+    at: [36.4316, 51.0288],
+    from: "1943-07-05",
+    to: "1943-07-08",
+    source:
+      "Chistyakov, Sluzhim Otchizne (Voenizdat 1985), p. 141: army HQ at Kochetovka, moved to a reserve CP on 8 July; position: Kochetovka, Ivnyansky district (ru.wikipedia coordinates)",
+  },
+  {
+    id: "5-gds-army-kp-yarygino",
+    kind: "army_hq",
+    force: "soviet-union",
+    name: "5th Guards Army command post (Zhadov), in a wood 1.5 km south-west of Yarygino",
+    label: "5th Gds Army HQ",
+    unit: "5th Guards Army",
+    at: [36.7233, 51.2103],
+    from: "1943-07-10",
+    to: "1943-08-23",
+    source:
+      "Zhadov, Chetyre goda voiny (Voenizdat 1978), ch. 3: new army CP in a wood 1.5 km SW of Yarygino, in use by 10 July; position: Yarygino, Pristensky district (ru.wikipedia coordinates)",
+  },
+
+  /* ------------------------------------------------ German HQs */
+  {
+    id: "lssah-hq-luchki",
+    kind: "division_hq",
+    force: "axis",
+    name: "Leibstandarte SS Adolf Hitler division HQ, Luchki",
+    label: "LSSAH HQ",
+    unit: "SS-Panzergrenadier-Division Leibstandarte SS Adolf Hitler",
+    at: [36.54778, 50.87222],
+    // The order moves the HQ here from noon on 10 July; no later move is recorded before the corps turned away after 12 July.
+    from: "1943-07-10",
+    source:
+      "Zamulin, Zasekrechennaya Kurskaya bitva (Yauza/Eksmo 2008), ch. 'Proryv 2-go tk SS...': division order No. 17 of 9 July 1943, item 15 (division HQ at Luchki from 12.00 on 10 July); position: Luchki, Prokhorovsky district (ru.wikipedia coordinates), the Luchki on the division's axis north-west of Teterevino",
+  },
+  {
+    id: "viii-fliegerkorps-hq-mikoyanovka",
+    kind: "corps_hq",
+    force: "axis",
+    name: "VIII. Fliegerkorps command post (Seidemann), Mikoyanovka airstrip",
+    label: "VIII. Fliegerkorps HQ",
+    unit: "VIII. Fliegerkorps",
+    at: [36.35, 50.4333],
+    from: "1943-04",
+    to: "1943-08",
+    source:
+      "deZeng, Luftwaffe Airfields 1935-45: Russia and Ukraine (ww2.dk, ed. Feb 2020), entry Mikojanowka: Gefechtsstand Gen.Kdo. VIII. Fliegerkorps c. Apr-Aug 43; position: its coordinates (c. 50 26 N - 36 21 E)",
+  },
+  {
+    id: "1-fliegerdivision-hq-orel-west",
+    kind: "division_hq",
+    force: "axis",
+    name: "1. Fliegerdivision HQ, Orel-West airfield",
+    label: "1. Fliegerdivision HQ",
+    unit: "1. Fliegerdivision",
+    at: [36.0056, 52.9367],
+    from: "1943-02",
+    to: "1943-07",
+    source:
+      "deZeng, Luftwaffe Airfields 1935-45: Russia and Ukraine (ww2.dk, ed. Feb 2020), entries Orel (Stab/1. Fliegerdivision at Orel/West, Feb-Jul 43) and Orel II (a.k.a. Orel/West, 52 56 12 N - 36 00 20 E)",
+  },
+
+  /* ------------------------------------------------ airfields */
+  {
+    id: "mikoyanovka-airfield",
+    kind: "airfield",
+    force: "axis",
+    name: "Mikoyanovka field airstrip, 25 km south-west of Belgorod",
+    label: "Mikoyanovka airstrip",
+    at: [36.35, 50.4333],
+    from: "1943-07",
+    to: "1943-08",
+    schematic: true,
+    size: 1950,
+    source:
+      "deZeng, Luftwaffe Airfields 1935-45: Russia and Ukraine (ww2.dk, ed. Feb 2020), entry Mikojanowka (c. 50 26 N - 36 21 E): built for Zitadelle, natural surface c. 1950 x 1750 m; Schl.G. 1 and 2 there Jul 43",
+  },
+  {
+    id: "belgorod-i-airfield",
+    kind: "airfield",
+    force: "axis",
+    name: "Belgorod I field airstrip, 8.75 km east of Belgorod",
+    label: "Belgorod I airstrip",
+    at: [36.7022, 50.5906],
+    from: "1943-03-19",
+    to: "1943-08-04",
+    schematic: true,
+    size: 940,
+    source:
+      "deZeng, Luftwaffe Airfields 1935-45: Russia and Ukraine (ww2.dk, ed. Feb 2020), entry Belgorod I (50 35 26 N - 36 42 08 E): natural surface c. 940 x 840 m; re-occupied 18-19 Mar 43, Stab/NAGr. 6 Apr-Aug 43",
+  },
+  {
+    id: "bessonovka-airfield",
+    kind: "airfield",
+    force: "axis",
+    name: "Bessonovka field airstrip, 10 km south-west of Belgorod",
+    label: "Bessonovka airstrip",
+    at: [36.3222, 50.5275],
+    from: "1943-07",
+    to: "1943-07",
+    schematic: true,
+    size: 1300,
+    source:
+      "deZeng, Luftwaffe Airfields 1935-45: Russia and Ukraine (ww2.dk, ed. Feb 2020), entry Bessonowka (c. 50 31 39 N - 36 19 20 E): c. 1300 x 900 m; III./JG 3, I./JG 52, Schl.G. 1 there Jul 43",
+  },
+  {
+    id: "ugrim-airfield",
+    kind: "airfield",
+    force: "axis",
+    name: "Ugrim forward fighter strip, 19 km south-west of Belgorod",
+    label: "Ugrim airstrip",
+    at: [36.3811, 50.5356],
+    from: "1943-07-03",
+    to: "1943-07-13",
+    schematic: true,
+    source:
+      "deZeng, Luftwaffe Airfields 1935-45: Russia and Ukraine (ww2.dk, ed. Feb 2020), entry Ugrim (50 32 08 N - 36 22 52 E): forward fighter strip built for Zitadelle; III./JG 52 there 3-13 Jul 43",
+  },
+  {
+    id: "orel-west-airfield",
+    kind: "airfield",
+    force: "axis",
+    name: "Orel-West airfield (Orel II), 5 km south-west of Orel",
+    label: "Orel-West airfield",
+    at: [36.0056, 52.9367],
+    to: "1943-08-04",
+    schematic: true,
+    size: 3450,
+    source:
+      "deZeng, Luftwaffe Airfields 1935-45: Russia and Ukraine (ww2.dk, ed. Feb 2020), entry Orel II (52 56 12 N - 36 00 20 E): field c. 3450 x 3150 m with one hard runway; Orel liberated 4-5 Aug 43",
+  },
+
+  /* ------------------------------------------------ depots and railways */
+  {
+    id: "prokhorovka-transshipment-base",
+    kind: "depot",
+    force: "soviet-union",
+    name: "6th Guards Army transshipment base, Prokhorovka",
+    label: "Prokhorovka base",
+    unit: "6th Guards Army",
+    at: [36.7364, 51.0364],
+    from: "1943-07-05",
+    to: "1943-08-23",
+    schematic: true,
+    stocks: ["rations", "fuel", "ammunition"],
+    source:
+      "Chistyakov, Sluzhim Otchizne (Voenizdat 1985), p. 145: 'in Prokhorovka we had a transshipment base' (9 July); stocks: general supply base; position: Prokhorovka (Wikipedia coordinates)",
+  },
+  {
+    id: "bessonovka-luftwaffe-supply",
+    kind: "depot",
+    force: "axis",
+    name: "Luftwaffe supply group (Versorgungsgruppe Fischer), Bessonovka airstrip",
+    label: "Bessonovka supply",
+    unit: "Versorgungsgruppe Fischer",
+    at: [36.3222, 50.5275],
+    from: "1943-07",
+    to: "1943-07",
+    schematic: true,
+    stocks: ["fuel", "ammunition"],
+    source:
+      "deZeng, Luftwaffe Airfields 1935-45: Russia and Ukraine (ww2.dk, ed. Feb 2020), entry Bessonowka (c. 50 31 39 N - 36 19 20 E): fuel and ammunition brought in as needed; Versorgungsgruppe Fischer Jul 43",
+  },
+  {
+    id: "kromy-supply-dumps",
+    kind: "depot",
+    force: "axis",
+    name: "9. Armee supply dumps around Kromy, south of Orel",
+    label: "Kromy dumps",
+    unit: "9. Armee",
+    at: [35.7675, 52.6897],
+    from: "1943-03",
+    to: "1943-07",
+    schematic: true,
+    stocks: ["rations", "fuel", "ammunition"],
+    source:
+      "Ziemke, Stalingrad to Berlin (CMH 1968), p. 140: supplies and ammunition for Zitadelle in dumps around Kromy; deZeng (ww2.dk 2020), Kromy: dumps Mar-Jul 43; stocks: general; position: Kromy (Wikipedia)",
+  },
+  {
+    id: "prokhorovka-station",
+    kind: "rail_yard",
+    force: "soviet-union",
+    name: "Prokhorovka railway station, Kursk-Belgorod line",
+    label: "Prokhorovka station",
+    at: [36.7332, 51.0359],
+    from: "1943-07-05",
+    to: "1943-08-23",
+    schematic: true,
+    source:
+      "Chistyakov, Sluzhim Otchizne (Voenizdat 1985), p. 145: the settlement and railway station of Prokhorovka a German objective; position: Prokhorovka station (ru.wikipedia coordinates)",
+  },
+
+  /* ------------------------------------------------ landmarks */
+  {
+    id: "hill-252-2",
+    kind: "landmark",
+    force: null,
+    name: "Hill 252.2, where the Prokhorovka belfry memorial now stands",
+    label: "Hill 252.2",
+    at: [36.6714, 51.0178],
+    source:
+      "Nipe, Blood, Steel, and Myth (2010), pp. 320-321; Showalter, Armor and Blood (2013), p. 212: fighting on Hill 252.2 on 12 July; position: Prokhorovka belfry 'at height 252.2' (ru.wikipedia coordinates)",
+  },
+
+  /* ------------------------------------------------ towns */
+  {
+    id: "belgorod",
+    kind: "town",
+    force: null,
+    name: "Belgorod",
+    at: [36.6, 50.6],
+    source: "Wikipedia, Belgorod (coordinates); the German start line north of the town on 5 July (Ziemke, Stalingrad to Berlin, CMH 1968, p. 135)",
+  },
+  {
+    id: "bykovka",
+    kind: "town",
+    force: null,
+    name: "Bykovka",
+    at: [36.4303, 50.8026],
+    source: "ru.wikipedia, Bykovka (Belgorod oblast), Yakovlevsky district (coordinates); a village on the Belgorod-Oboyan road in the German first-day attack sector",
+  },
+  {
+    id: "yakovlevo",
+    kind: "town",
+    force: null,
+    name: "Yakovlevo",
+    at: [36.4517, 50.8536],
+    source: "ru.wikipedia, Yakovlevo (Belgorod oblast) (coordinates); district centre on the Belgorod-Oboyan road",
+  },
+  {
+    id: "kochetovka",
+    kind: "town",
+    force: null,
+    name: "Kochetovka",
+    at: [36.4316, 51.0288],
+    source: "ru.wikipedia, Kochetovka (Belgorod oblast), Ivnyansky district (coordinates); 6th Guards Army HQ to 8 July (Chistyakov, Sluzhim Otchizne, 1985, p. 141)",
+  },
+  {
+    id: "prokhorovka",
+    kind: "town",
+    force: null,
+    name: "Prokhorovka",
+    at: [36.7364, 51.0364],
+    source: "Wikipedia, Prokhorovka, Belgorod Oblast (coordinates 51 02 11 N - 36 44 11 E); objective of the II. SS-Panzerkorps, tank battle west of it on 12 July",
+  },
+  {
+    id: "oboyan",
+    kind: "town",
+    force: null,
+    name: "Oboyan",
+    at: [36.283, 51.2],
+    source: "Wikipedia, Oboyan (coordinates 51 12 N - 36 17 E); the Germans came within 20 km of it by 6 July (Wikipedia, 6th Guards Army)",
+  },
+  {
+    id: "korocha",
+    kind: "town",
+    force: null,
+    name: "Korocha",
+    at: [37.2, 50.817],
+    source: "Wikipedia, Korocha (coordinates 50 49 N - 37 12 E); axis of Armeeabteilung Kempf's advance east of Belgorod against the 7th Guards Army",
+  },
+  {
+    id: "ponyri",
+    kind: "town",
+    force: null,
+    name: "Ponyri (Ponyri station), northern face",
+    at: [36.3026, 52.3135],
+    source: "Wikipedia, Ponyri, Ponyrovsky District (infobox coordinates); fought over by the 9. Armee and the 307th Rifle Division in July 1943",
+  },
+  {
+    id: "kursk",
+    kind: "town",
+    force: null,
+    name: "Kursk",
+    at: [36.183, 51.717],
+    source: "Wikipedia, Kursk (coordinates 51 43 N - 36 11 E); the city at the heart of the salient that Zitadelle aimed to cut off",
+  },
+];

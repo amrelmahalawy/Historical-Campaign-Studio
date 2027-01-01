@@ -6,6 +6,7 @@ import { fail, run, type ActionState } from "@/lib/action";
 import { actor, type CurrentUser } from "@/lib/auth";
 import { one, query, transaction } from "@/lib/db";
 import { audit, notify } from "@/lib/events";
+import { publicPicture } from "@/lib/media/art";
 import { PERMISSIONS } from "@/lib/permissions";
 import { rankForUnit } from "@/lib/ranks";
 import { refreshAll } from "@/lib/refresh";
@@ -139,6 +140,26 @@ export async function setMemberRank(userId: number, unitId: number, rankId: numb
     await notify(uid, "org.rank", `Your rank in ${unit.name} changed`, next?.name || "No rank", `/profile/${uid}`);
     refreshAll();
     return "Rank updated.";
+  });
+}
+
+/**
+ * The insignia picture for a rank, shown next to the rank on profiles (design section 13).
+ * Only a picture the actor uploaded, the current one, or one already shown publicly (§12's rule).
+ */
+export async function setRankInsignia(_prev: ActionState, fd: FormData) {
+  return run(async () => {
+    const me = await actor(PERMISSIONS.ORG_MANAGE);
+    const input = z.object({ rankId: id, insignia: optionalId.default(null) }).parse(formObject(fd));
+    const { rank, faction } = await ladderRank(me, input.rankId);
+    const cur = await one<{ insignia_media_id: number | null }>("SELECT insignia_media_id FROM faction_ranks WHERE id = $1", [rank.id]);
+    const current = cur?.insignia_media_id ?? null;
+    const picture = await publicPicture(me.id, input.insignia, current, "insignia");
+    if (picture === current) return "No change.";
+    await query("UPDATE faction_ranks SET insignia_media_id = $1 WHERE id = $2", [picture, rank.id]);
+    await audit(me.id, "org.rank.insignia", "org_unit", faction.id, { rank: rank.name, insignia: picture ? "set" : "removed" });
+    refreshAll();
+    return picture ? "Insignia saved." : "Insignia removed.";
   });
 }
 

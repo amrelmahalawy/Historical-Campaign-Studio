@@ -4,14 +4,19 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
+  // No plugins, no <base> hijacking, never framed. Scripts are not restricted here: Next inlines its own.
+  { key: "Content-Security-Policy", value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }
 ];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // The battle atlas reads Natural Earth outlines from world-atlas at request time (lib/geo.ts).
+  // Public screenshots and banners are served from /media/<key> (app/media); only those may be resized.
+  images: { localPatterns: [{ pathname: "/media/**", search: "" }] },
+  // Battle reviews read Natural Earth outlines from world-atlas at request time (lib/geo.ts); the
+  // /battles world map's land is prerendered at build time (app/war-land.svg).
   outputFileTracingIncludes: {
-    "/battles": ["./node_modules/world-atlas/countries-110m.json"],
+    "/war-land.svg": ["./node_modules/world-atlas/land-110m.json"],
     "/battles/*": ["./node_modules/world-atlas/land-50m.json", "./node_modules/world-atlas/land-10m.json"]
   },
   async headers() {

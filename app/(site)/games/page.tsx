@@ -1,85 +1,56 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { ViewTransition } from "react";
-import { Reveal, Tilt } from "@/components/motion";
-import { WEAPONS } from "@/components/arms";
-import { Contours } from "@/components/contours";
-import { PlayIcon } from "@/components/icons";
-import { Empty, buttonClass, formatDate } from "@/components/ui";
+import { StatusTag, versionLabel } from "@/components/game-tags";
+import { Empty, PageTitle, formatDate } from "@/components/ui";
+import { plainSummary } from "@/lib/community";
 import { latestRelease, listGames } from "@/lib/games/data";
+import { publicUrl } from "@/lib/media/store";
 
 export const metadata: Metadata = { title: "Games" };
 
 export default async function GamesPage() {
-  const games = await Promise.all(
-    (await listGames()).map(async (g) => ({ ...g, latest: (await latestRelease(g.id))?.published_at ?? null }))
-  );
+  const games = await Promise.all((await listGames()).map(async (g) => ({ ...g, latest: await latestRelease(g.id) })));
 
   return (
-    // Game pages always use the dark launcher surface.
-    <div data-theme="dark" className="-mb-24 bg-night pb-24 text-ink">
-      <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
-        <h1 className="hero-copy text-5xl sm:text-6xl"><span className="inline-block">Library</span></h1>
-        <p className="mt-3 max-w-xl text-lg text-muted">Every title the studio has shipped or is building. Pick one for patch notes and the play link.</p>
+    <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
+      <PageTitle title="Games" lead="Every game the studio has shipped or is building, with its latest version. Open one for its full history and patch notes." />
 
-        {games.length === 0 ? (
-          <div className="mt-10">
-            <Empty title="No games listed yet" />
-          </div>
-        ) : (
-          <ul className="mt-10 grid gap-6 md:grid-cols-2">
-            {games.map((g, i) => (
-              <Reveal as="li" key={g.id} delay={i * 80} className={i === 0 ? "md:col-span-2" : undefined}>
-                <Tilt className="rounded-xl" max={i === 0 ? 3 : 5}>
-                <article className="group relative overflow-hidden rounded-xl border border-white/8 bg-night-2 transition-[border-color] duration-300 hover:border-white/20">
-                  <Link href={`/games/${g.slug}`} className="absolute inset-0 z-10" aria-label={g.title} />
-                  <ViewTransition name={`game-art-${g.id}`} share="morph" default="none">
-                  <div
-                    className={`relative overflow-hidden ${i === 0 ? "h-64 sm:h-80" : "h-44"}`}
-                    style={{ background: `linear-gradient(135deg, ${g.banner_color}, #0c151c 85%)` }}
-                  >
-                    <Contours
-                      seed={g.id * 13}
-                      hills={[[1000, 200, 9], [300, 500, 6]]}
-                      strokeOpacity={0.5}
-                      className="absolute inset-0 h-full w-full [--contour:#ffffff33] transition-transform duration-700 group-hover:scale-[1.03]"
+      {games.length === 0 ? (
+        <div className="mt-10">
+          <Empty title="No games listed yet" />
+        </div>
+      ) : (
+        <ul className="mt-10 border-t-2 border-ink">
+          {games.map((g, i) => (
+            <li key={g.id} className="border-b border-line">
+              <Link href={`/games/${g.slug}`} className="group grid gap-4 py-5 sm:grid-cols-[15rem_minmax(0,1fr)] sm:gap-6">
+                <span className="relative block aspect-[16/7] overflow-hidden rounded-[2px] border border-line" style={{ background: g.banner_color }}>
+                  {g.banner && (
+                    <Image
+                      src={publicUrl(g.banner.key)}
+                      alt=""
+                      width={g.banner.width}
+                      height={g.banner.height}
+                      sizes="(min-width: 640px) 15rem, 100vw"
+                      loading={i < 3 ? "eager" : "lazy"}
+                      className="h-full w-full object-cover"
                     />
-                    {(() => {
-                      const Weapon = WEAPONS[g.id % WEAPONS.length];
-                      return (
-                        <Weapon
-                          className={`absolute right-4 top-1/2 -translate-y-1/2 text-black opacity-30 transition-[translate,opacity] duration-700 ease-out group-hover:-translate-x-4 group-hover:opacity-45 ${i === 0 ? "w-[min(34rem,60%)]" : "w-[55%]"}`}
-                        />
-                      );
-                    })()}
-                    <h2 className={`absolute bottom-5 left-6 right-6 font-semibold text-white ${i === 0 ? "text-5xl sm:text-6xl" : "text-4xl"}`}>
-                      {g.title}
-                    </h2>
-                  </div>
-                  </ViewTransition>
-                  <div className="flex flex-wrap items-center gap-4 px-6 py-4">
-                    <p className="min-w-0 flex-1 text-muted">
-                      {g.description ? g.description.replace(/[#*_>`]/g, "").slice(0, 160) : "No description yet."}
-                    </p>
-                    {g.latest && <span className="text-sm text-muted">Updated {formatDate(g.latest)}</span>}
-                    {g.roblox_url && (
-                      <a
-                        href={g.roblox_url}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className={`${buttonClass("signal")} relative z-20`}
-                      >
-                        <PlayIcon size={14} /> Play
-                      </a>
-                    )}
-                  </div>
-                </article>
-                </Tilt>
-              </Reveal>
-            ))}
-          </ul>
-        )}
-      </div>
+                  )}
+                </span>
+                <span className="min-w-0 self-center">
+                  <StatusTag status={g.status} />
+                  <span className="mt-1.5 block font-display text-3xl leading-none group-hover:text-sea">{g.title}</span>
+                  <span className="mt-1.5 block text-sm text-muted">
+                    {g.latest ? `${versionLabel(g.latest)}, ${formatDate(g.latest.published_at)}` : "No updates yet"}
+                  </span>
+                  {g.description && <span className="mt-1 line-clamp-2 block text-[0.95rem] text-muted">{plainSummary(g.description)}</span>}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

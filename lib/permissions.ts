@@ -15,7 +15,8 @@ export const PERMISSIONS = {
   RELEASES_PUBLISH: "releases.publish",
   TASKS_MANAGE: "tasks.manage",
   APIKEYS_MANAGE: "apikeys.manage",
-  PROFILES_MANAGE: "profiles.manage"
+  PROFILES_MANAGE: "profiles.manage",
+  POSTS_MODERATE: "posts.moderate"
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -39,7 +40,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "releases.publish": "Publish releases and set game labels",
   "tasks.manage": "Create Staff, Moderation and Events tasks",
   "apikeys.manage": "Create and revoke Roblox API keys",
-  "profiles.manage": "View and correct players' game profiles"
+  "profiles.manage": "View and correct players' game profiles",
+  "posts.moderate": "Handle reports and remove members' posts and comments"
 };
 
 export function isPermission(value: unknown): value is Permission {

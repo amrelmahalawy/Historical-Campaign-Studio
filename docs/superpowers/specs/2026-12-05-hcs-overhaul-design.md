@@ -193,6 +193,7 @@ For each of the five campaigns (Normandy, El Alamein, Kursk, the Ardennes, Iwo J
 - **Coverage per campaign (minimum):** every army and corps HQ for both sides that falls on the map, the division HQs of the divisions shown, the main airfields, ports or anchorages and supply dumps, and the named strongpoints and landmarks the battle turned on.
 - **Buildings:** footprints only where a period source (1940s maps or aerial photographs) gives them. Modern outlines (for example OpenStreetMap) are not used for towns that were destroyed and rebuilt; such a town is drawn as a town marker without footprints.
 - **Sources:** a citation is enough (book and page, map sheet, or archive reference), stored in the data next to the feature.
+- **Installations in detail (owner, 2026-12-05).** Bases are drawn as places, not dots. Airfields get their runways, taxiways, hangars, dispersal pens, control tower, fuel and bomb stores; ports and naval bases their quays, docks, slipways, warehouses and fuel tanks; army bases and camps their barracks, huts and tents, motor pools, workshops and parade grounds; depots their sheds and stacks (fuel, ammunition, rations, engineer stores); plus rail yards, bunkers and casemates, flak and searchlight sites, radar stations, field hospitals and prisoner-of-war camps where they belong to the campaign. Each installation lists its buildings with kind and outline. Outlines come from period plans, maps or aerial photographs named in the source; where none exists the installation uses a schematic layout for its kind, its tooltip says "Layout schematic", and its position must still be sourced. Tactical maps draw the buildings at their scale; wider maps draw the installation as a symbol, and selecting it opens an inset showing its layout. Supply trucks, trains and aircraft start from and return to the real depots and airfields.
 - **Review maps:** the five battles linked to a campaign get their HQs in this pass. The other eleven reviews follow later.
 
 ### 7. Speed
@@ -231,6 +232,70 @@ For each of the five campaigns (Normandy, El Alamein, Kursk, the Ardennes, Iwo J
 - **On the website:** a member's profile page shows each game's level, xp, stats and unlocks when their Roblox account is linked. Staff with a new `profiles.manage` permission can view and correct any profile from the dashboard (Community → Player profiles), with every edit audited and the version bumped.
 - **Luau client:** `docs/roblox-api.md` ships a ready `HcsProfiles` ModuleScript (load with DataStore fallback, versioned save with retry on 409, batched end-of-match stats) to drop into ServerScriptService.
 
+### 11. The whole war (added 2026-12-05 at the owner's request)
+
+The owner asked for every entry on Wikipedia's *List of theaters and campaigns of World War II* (fetched 2026-12-05): the 1931–39 pre-war conflicts, all 1939–45 campaigns, and the contemporary wars the page lists beside them. **Every entry is animated** (owner's choice over an atlas with a few animated battles). Sides go beyond Allies and Axis: resistance movements and civilians are shown too.
+
+**Records.** One record per entry, about 90 after merging duplicates (Continuation War, Lapland War, Battle of Britain, Second Sino-Japanese War, S-Plan and Southern France/Dragoon each appear under several headings; each is one record listed under every heading it belongs to). The link-only "List of military operations in the Nordic countries" is not a record. Headquarters entries (SHAEF, AFHQ, ABDA, Pacific Ocean Areas, South West Pacific Area, China Burma India) are records of kind *command*. Parent entries (Western Front 1944–45, North Africa, Italy, Pacific War, Burma, Japan, Soviet–Japanese War, Battle of the Atlantic) are records whose children are records of their own. The 16 existing battle reviews stay and are linked from the campaign they belong to; the five full simulations become the records for Normandy, the Western Desert (El Alamein), the Eastern Front (Kursk), the Siegfried Line/Ardennes and Volcano and Ryukyu Islands (Iwo Jima) scenes.
+
+**Five kinds of animation**, chosen per record:
+- *Tactical*: today's engine, a battlefield a few dozen km across: units, artillery, air, navy, supply, raids.
+- *Operational*: a front or theatre hundreds to thousands of km across. Armies and corps move between dated phases, the front line is redrawn for each phase, and key battles are markers linking to their own record or review. For long or vast entries (Eastern Front, Second Sino-Japanese War, Pacific War, Italy, Burma).
+- *Naval*: convoys and their escorts, U-boat or surface-raider groups, ports and air-cover ranges (the mid-Atlantic gap), with sinkings as dated markers.
+- *Air*: bomber streams from bases to targets, fighters, flak belts and radar chains (Chain Home).
+- *Command*: a headquarters' area of responsibility for each date and its moves between locations.
+
+**Forces instead of two sides.** Each record lists its forces: name, nations and bloc. Blocs: Allies, Axis, resistance, civilians, neutral, other. Only listed pairs fight each other, so co-belligerents (Germany and the USSR in Poland in 1939) never do. Colours: Allied blue and Axis red only for those blocs; resistance green; civilians stone grey; the two sides of a war outside the Allied/Axis split (Spain 1936–39, China 1927–50, Finland–USSR 1939–40, Ecuador–Peru) get the two remaining palette colours, named in the legend. A country is coloured by its role in that record, not by the side it ended the war on.
+
+**Civilians and atrocities.** Civilians are shown as non-combatants: refugee columns, evacuations, besieged or bombed cities, with dated figures and sources in the record's text. The animation never shows civilians being attacked, and civilian markers are never targets. Massacres, the Holocaust and other atrocities are stated plainly in the record's text with sources where they belong to the campaign; they are not animated. Hiroshima and Nagasaki: the map shows the B-29 routes from Tinian and the two cities with the date and time, then the record's sourced text; no explosion effect.
+
+**Resistance.** Partisans and resistance movements are a force: they appear in their regions, cut railways and roads (sabotage markers on the rail and road layer) and ambush columns, using the existing raid mechanics.
+
+**Accuracy.** Every record carries at least two sources, at least one of them a published or official history (not only Wikipedia). Dates follow the list page; where a source differs, the record says so. §6's rules apply to every record: every placed feature carries a source, positions are dated, no period source means no building footprints. Operational records place army-group and army HQs and the main bases; tactical records meet §6's full minimum.
+
+**Pages.** `/battles` becomes the atlas of the whole war: a world overview map with a marker per record and a year slider, then the records grouped by section (Pre-war, the war by theatre and front, Contemporary wars), each with dates, kind and a link. `/battles/[id]` serves both new records and the existing reviews (ids must not collide): the animation, a forces panel (every bloc, including resistance and civilians), the phases, outcome and aftermath, and sources. The landing page shuffle draws from every record.
+
+**Speed.** The atlas index reads only a light catalogue (names, dates, places). Each record's scene data is its own module, loaded with `import()` when its page or the landing shuffle needs it, so adding records does not grow any page's first load.
+
+### 12. Medals by faction and nation (added 2026-12-05 at the owner's request)
+
+Medals are either **general** (site-wide, not tied to any theatre, front or faction) or **belong to an org unit**: a faction, a nation, or any unit beneath. Both kinds live side by side.
+
+- **Pictures.** Each medal can have a ribbon image (the bar worn in a ribbon rack, about 35:10) and a medal image (the decoration itself, transparent background works). Both are uploaded through the same image pipeline as screenshots (§5: resized WebP in the public bucket, content-hash keys), so alpha is kept. Without pictures, the existing colour and icon are the fallback (a plain ribbon in the medal's colour).
+- **Order of wear.** Each medal has a precedence number within its owner (general medals, then each faction's own). Profiles show a ribbon rack in order of wear (general medals first, then the member's faction and nation medals, highest unit first) and a medal case with the large pictures, award dates, who awarded them and the citation.
+- **Who creates and edits.** General medals: holders of `career.manage` (today's medal permission). A unit's medals: the command staff of that unit or of any unit above it, and `career.manage` holders whose org scope covers the unit (same scoping as Task 5's rank ladders).
+- **Who awards.** A general medal: `career.manage` holders. A unit's medal: the command staff of that unit or above, to members of that unit or any unit beneath it; `career.manage` holders whose scope covers the unit. Awards record who gave them and a citation; revoking is audited.
+- **Moving units.** If a unit moves to another faction, its own medals move with it; awards already given stay on the member's record.
+- **Deleting.** A medal that has been awarded can't be deleted, only retired (no new awards, existing awards stay visible).
+- **Console.** Medals sit under Community. Command staff (the "tasks" console tier) reach a Medals page for their own units' medals, so the console access rules gain a medals path for them.
+
+### 13. Profiles, followers and posts (added 2026-12-05 at the owner's request)
+
+The owner wants "a better profile system" with followers, posts, titles, ranks and better dog tags. Choices made by the owner: a full feed; titles from staff grants, earned automatically, and the faction rank; dog tags by nation.
+
+**Profile page.** A banner image (uploaded) behind the avatar; the name with the member's chosen title under it; their faction rank with its insignia next to the name; unit and faction; the dog tags; follower and following counts with a Follow button; then tabs: **Posts**, **Service record** (assignments, service history, the ribbon rack and medal case from §12, the combat record from the game profiles of §10), **About** (a short bio, Discord and Roblox links), and **Disciplinary** (only the member and staff with `career.manage` see it, as today). Staff tools (award a medal, issue a warning) move into a "Staff actions" menu on the profile instead of a block under it.
+
+**Titles.**
+- *Staff-granted:* staff with `career.manage` create titles (name, description, colour) and grant or revoke them.
+- *Earned:* titles with a rule unlock on their own and are kept once earned. Rule kinds: days since joining ≥ N; medals held ≥ N; holds a given medal; game level ≥ N in a given game (from `game_profiles`); a game stat ≥ N (e.g. kills). Rules are checked when the inputs change (medal awarded, profile batch saved) and when the profile is viewed, cheaply.
+- *Faction rank:* the rank from the faction's ladder (§5 rank ladders) shows as the rank, with an insignia image uploaded per rank in the ladder editor.
+- The member picks which earned or granted title shows under their name; the rank always shows.
+
+**Dog tags by nation.** Each faction or nation unit has a tag style; a member uses the nearest style up their unit tree. Styles, after the real WWII patterns: **US** (pair of stamped stainless tags on a ball chain, notched: name, service number, tetanus year, blood type), **German** (zinc oval *Erkennungsmarke*, perforated to break in half, both halves stamped with unit abbreviation, roll number and blood group), **British** (pair of compressed-fibre discs, green octagon and red circle, stamped name and number), **Soviet** (black bakelite capsule with a rolled paper slip), **Japanese** (brass tag stamped with unit and number), **French** (oval zinc split tag), **Italian** (oval split *piastrina*). Stamped with the member's name, service number (from their file number), unit, rank and an optional blood group the member picks for roleplay. Religion is never shown. Drawn as SVG with a metal look; they tilt slightly on hover and respect reduced motion.
+
+**Followers.** Members follow each other; counts and lists on the profile; a member can remove a follower. Following is public.
+
+**Posts and the feed.**
+- Members post text (plain text with links, up to 2,000 characters) and up to 4 images (the §5 pipeline) on their profile. Posts can be edited for 15 minutes and deleted by their author.
+- **Feed** page under Community: "Following" (people you follow and you) and "Everyone", newest first, loaded in pages.
+- Reactions: a small fixed set in the site's register (salute, medal, flag, laugh), one per member per post.
+- Comments: plain text, up to 1,000 characters, one level (no threads).
+- Reading is public like profiles; posting, reacting, commenting and following need sign-in.
+- Rate limits: 10 posts and 60 comments per member per hour.
+- Notifications (existing `notifications` table): new follower, comment on your post, reactions batched per post.
+
+**Moderation.** Members report a post or comment with a reason. Reports land in a **Reports** page under Management for staff with the new `posts.moderate` permission, who can remove the item with a reason (the author is notified) or dismiss the report. Removed items disappear for everyone but the author and moderators. All actions are audited.
+
 ## Removals
 
 - **Custom page builder** (`/p/[slug]`, block editor) and **navigation editor** (`/t/[slug]`, tabs table).
@@ -247,7 +312,7 @@ For each of the five campaigns (Normandy, El Alamein, Kursk, the Ardennes, Iwo J
 4. Management Tasks with chain-of-command hand-off.
 5. Staff console: new sidebar and My work home, removals.
 6. Public site: header, landing page, games pages, restyle.
-7. Historical map detail.
+7. Historical map detail, then the whole war (§11): engine and catalogue first, then the records in batches by theatre.
 8. Speed pass (measured).
 9. Vercel deployment.
 

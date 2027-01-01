@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { bulkMemberRole } from "@/lib/actions/roles";
 import { ActionForm, SubmitButton } from "./action-form";
+import { Ribbon, type RibbonLook } from "./ribbon-rack";
 import { Avatar, RoleChip, cx, formatDate } from "./ui";
 
 export type MemberRow = {
@@ -15,6 +16,8 @@ export type MemberRow = {
   last_seen: string | null;
   warnings: number;
   medals: number;
+  /** The first three ribbons in order of wear. */
+  ribbons: RibbonLook[];
   roles: { name: string; color: string }[] | null;
 };
 
@@ -103,7 +106,18 @@ export function MembersTable({ rows, roles, canBulk }: { rows: MemberRow[]; role
                 </td>
                 <td className="whitespace-nowrap px-4 py-2.5 text-muted">{seen(u.last_seen)}</td>
                 <td className={cx("px-4 py-2.5 text-right tabular-nums", u.warnings > 0 ? "font-medium text-alert" : "text-muted")}>{u.warnings}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums text-muted">{u.medals}</td>
+                <td className="px-4 py-2.5 text-right">
+                  <span className="inline-flex items-center justify-end gap-2">
+                    {u.ribbons.length > 0 && (
+                      <span className="flex gap-[2px]">
+                        {u.ribbons.map((r) => (
+                          <Ribbon key={r.medalId ?? r.name} r={r} width={35} />
+                        ))}
+                      </span>
+                    )}
+                    <span className="tabular-nums text-muted">{u.medals}</span>
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>

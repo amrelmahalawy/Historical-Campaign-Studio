@@ -170,7 +170,7 @@ try {
   }));
   await copy("member_warnings", (r) => ({ id: r.id, user_id: r.user_id, reason: r.reason, issued_by: r.issued_by, created_at: ts(r.created_at) }));
   await copy("medals", (r) => ({ id: r.id, name: r.name, description: r.description, icon: r.icon, color: r.color || "#D99A1E", created_at: ts(r.created_at) }));
-  await copy("member_medals", (r) => ({ id: r.id, user_id: r.user_id, medal_id: r.medal_id, note: r.note, awarded_by: r.awarded_by, awarded_at: ts(r.awarded_at) }));
+  await copy("member_medals", (r) => ({ id: r.id, user_id: r.user_id, medal_id: r.medal_id, note: r.note, citation: r.note, awarded_by: r.awarded_by, awarded_at: ts(r.awarded_at) }));
   await copy("member_stats", (r) => ({
     user_id: r.user_id,
     kills: r.kills,

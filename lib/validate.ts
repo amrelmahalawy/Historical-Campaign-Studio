@@ -59,9 +59,11 @@ export const optionalText = (max: number) =>
     .max(max)
     .transform((v) => (v === "" ? null : v));
 
-export const id = z.coerce.number().int().positive();
+/** The largest value a Postgres `integer` column holds; larger ids can't exist. */
+export const MAX_DB_INT = 2_147_483_647;
+export const id = z.coerce.number().int().positive().max(MAX_DB_INT, "That id is out of range.");
 export const optionalId = z
-  .union([z.literal(""), z.coerce.number().int().positive()])
+  .union([z.literal(""), z.coerce.number().int().positive().max(MAX_DB_INT, "That id is out of range.")])
   .transform((v) => (v === "" ? null : v));
 
 export const position = z.coerce.number().int().min(0).max(255).default(0);

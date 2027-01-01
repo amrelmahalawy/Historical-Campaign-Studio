@@ -1,8 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ViewTransition } from "react";
-import { Contours } from "@/components/contours";
-import { Reveal } from "@/components/motion";
 import { Empty, PageTitle } from "@/components/ui";
 import { getUnits, type UnitRow } from "@/lib/data";
 
@@ -42,33 +39,26 @@ export default async function FactionsPage() {
     units.filter((u) => u.parent_id === id).reduce((n, c) => n + c.member_count + total(c.id), 0);
 
   return (
-    <>
-      <div className="relative overflow-hidden border-b border-line bg-surface">
-        <Contours animated seed={3} hills={[[1100, 260, 9]]} className="absolute inset-0 h-full w-full" />
-        <div className="relative mx-auto max-w-7xl px-5 py-14 sm:px-8">
-          <PageTitle
-            title="Order of battle"
-            lead="Every faction, nation and division on the studio's front line. Pick one to see its staff, roster and how to join."
-          />
-        </div>
-      </div>
+    <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+      <PageTitle
+        title="Order of battle"
+        lead="Every faction, nation and division in the community. Pick one to see its staff, roster and how to join."
+      />
 
-      <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
+      <div className="mt-10">
         {roots.length === 0 ? (
           <Empty title="No factions yet">Staff can add the first one from the dashboard.</Empty>
         ) : (
           <div className="grid gap-x-10 gap-y-12 md:grid-cols-2 xl:grid-cols-3">
-            {roots.map((f, idx) => {
+            {roots.map((f) => {
               const children = units.filter((u) => u.parent_id === f.id);
               return (
-                <Reveal as="section" key={f.id} delay={idx * 90} className="flex flex-col">
-                  <div className="h-1.5 origin-left rounded-full transition-transform duration-500 group-hover:scale-x-105" style={{ background: f.banner_color }} />
-                  <div className="mt-4 flex items-baseline justify-between gap-4">
+                <section key={f.id} className="flex flex-col">
+                  <div className="h-1" style={{ background: f.banner_color }} aria-hidden />
+                  <div className="mt-3 flex items-baseline justify-between gap-4">
                     <h2 className="text-3xl">
                       <Link href={`/factions/${f.slug}`} className="hover:text-sea">
-                        <ViewTransition name={`unit-name-${f.id}`} share="morph" default="none">
-                          <span className="inline-block">{f.name}</span>
-                        </ViewTransition>
+                        {f.name}
                       </Link>
                     </h2>
                     <span className="text-sm text-muted">{f.unit_type}</span>
@@ -85,12 +75,12 @@ export default async function FactionsPage() {
                       ))}
                     </ul>
                   )}
-                </Reveal>
+                </section>
               );
             })}
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

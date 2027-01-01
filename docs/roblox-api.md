@@ -418,35 +418,54 @@ function HcsProfiles.get(player: Player): Session?
 end
 
 -- One save per session at a time: a second caller waits for the first to finish.
+-- push runs in pcall: if game code put something JSONEncode can't handle (an Instance, a
+-- function) in the profile, the save fails with a warning instead of leaving `saving` stuck.
 local function saveSession(userId: number, session: Session): boolean
 	while session.saving do
 		task.wait(0.1)
 	end
 	session.saving = true
-	local saved = push(userId, session)
-	writeCopy(userId, session, not saved)
+	local ok, saved = pcall(push, userId, session)
+	if not ok then
+		warn("HcsProfiles: save failed for", userId, saved)
+	end
+	local siteHasIt = ok and saved == true
+	-- writeCopy has its own pcall, so `saving` is always cleared below.
+	writeCopy(userId, session, not siteHasIt)
 	session.saving = false
-	return saved
+	return siteHasIt
 end
 
 -- Save a player's profile to the site (versioned, one retry on conflict) and always to the DataStore.
+-- Does nothing once the final save (leave or shutdown) has started.
 function HcsProfiles.save(player: Player): boolean
 	local session = sessions[player.UserId]
 	if not session or session.released then
+		return false
+	end
+	while session.saving do
+		task.wait(0.1)
+	end
+	-- The final save may have started while we waited.
+	if session.released then
 		return false
 	end
 	return saveSession(player.UserId, session)
 end
 
 -- The last save for a session. Runs once, whether leaving or shutdown asks first.
--- The session stays in `sessions` until its save finishes, so shutdown can wait for it.
+-- The session stays in `sessions` until its save finishes, so shutdown can wait for it,
+-- and is removed even if the save fails.
 local function release(userId: number)
 	local session = sessions[userId]
 	if not session or session.released then
 		return
 	end
 	session.released = true
-	saveSession(userId, session)
+	local ok, err = pcall(saveSession, userId, session)
+	if not ok then
+		warn("HcsProfiles: final save failed for", userId, err)
+	end
 	sessions[userId] = nil
 end
 
@@ -514,16 +533,21 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- On shutdown, release every session not already being released, in parallel, then wait for
--- all of them, including saves PlayerRemoving started. Roblox allows about 30 seconds here.
+-- all of them, including saves PlayerRemoving started. Sessions from loads that finish during
+-- the wait are released too. Roblox allows about 30 seconds here.
 game:BindToClose(function()
-	for userId, session in pairs(sessions) do
-		if not session.released then
-			task.spawn(release, userId)
+	local function releaseRemaining()
+		for userId, session in pairs(sessions) do
+			if not session.released then
+				task.spawn(release, userId)
+			end
 		end
 	end
+	releaseRemaining()
 	local deadline = os.clock() + 25
 	while next(sessions) ~= nil and os.clock() < deadline do
 		task.wait(0.5)
+		releaseRemaining()
 	end
 end)
 
